@@ -64,6 +64,13 @@
       };
     }
     {
+      prefix = "${data.configDirectory}/misc/modules/marketing/providers/tikhub";
+      entries.tikhub-mcp = {
+        script = "tikhub-mcp.sh";
+        runtimeInputs = [ pkgs.mcporter pkgs.jq ];
+      };
+    }
+    {
       prefix = "${data.configDirectory}/tools/telegram";
       entries.telegram-notify = "notify.sh";
     }

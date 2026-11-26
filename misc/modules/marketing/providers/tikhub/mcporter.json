@@ -1,0 +1,33 @@
+{
+  "mcpServers": {
+    "instagram": {
+      "baseUrl": "https://mcp.tikhub.io/instagram/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "linkedin": {
+      "baseUrl": "https://mcp.tikhub.io/linkedin/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "reddit": {
+      "baseUrl": "https://mcp.tikhub.io/reddit/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "threads": {
+      "baseUrl": "https://mcp.tikhub.io/threads/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "tiktok": {
+      "baseUrl": "https://mcp.tikhub.io/tiktok/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "twitter": {
+      "baseUrl": "https://mcp.tikhub.io/twitter/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    },
+    "youtube": {
+      "baseUrl": "https://mcp.tikhub.io/youtube/mcp",
+      "headers": { "Authorization": "${TIKHUB_MCP_AUTH}" }
+    }
+  },
+  "imports": []
+}
