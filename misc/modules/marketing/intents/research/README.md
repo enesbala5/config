@@ -17,7 +17,8 @@ Do not load a whole bucket or a sibling intent.
 1. Confirm the goal, research mode, deliverable and what data or project context
    already exists.
 2. Read existing project marketing context before asking the human.
-3. Choose sources by ICP; capture verbatim; segment before averaging.
+3. Choose sources by ICP; capture verbatim; segment before averaging. If you need
+   an external source or research tool, consult the [provider index](../../providers/README.md).
 4. Cluster and rank themes by frequency × intensity; label confidence; enforce the
    five-point floor before personas or messaging.
 5. Close with an exploitable brief that names the insights and the evidence behind

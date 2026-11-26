@@ -7,4 +7,6 @@ Workflow rules and approval gates live in the workspace `AGENTS.md`, never here.
 
 ## Entries
 
+- [TikHub](tikhub/README.md) — public social posts for audience and competitor research.
+- [Treg](treg/README.md) — discover external tools for a research task.
 - [Zernio](zernio/README.md) — connected social accounts and delivery for the `social` skill. Marketing strategy hands off; it does not publish.

@@ -105,9 +105,14 @@ Match the comment to the post. Don't waste a tier-1 draft on a tier-3 opportunit
 
 ## Sources & Light Tooling (curl recipes)
 
-These are public JSON endpoints — no auth needed. Run them from bash, pipe to `jq`, and Claude can parse the output to score and draft comments.
+### Shared providers
 
-**Requires:** `jq` (most recipes) and `xmllint` (RSS only). Install once:
+- [TikHub](../../../providers/tikhub/README.md) — fetch public social data when the platform route has the read tool you need.
+- [Treg](../../../providers/treg/README.md) — discover a suitable read-only tool when the source is unclear or the direct option does not cover it.
+
+### Public endpoint recipes
+
+The recipes below require no authentication. Use `jq` for JSON and `xmllint` for RSS. Install once:
 ```bash
 # macOS
 brew install jq
@@ -166,15 +171,15 @@ curl -s "https://www.youtube.com/feeds/videos.xml?channel_id=CHANNEL_ID"
 curl -s "https://example.com/feed/" | xmllint --xpath "//item[position()<6]" - 2>/dev/null
 ```
 
-### LinkedIn & X — use the browser
+### LinkedIn & X — browser fallback
 
-LinkedIn and X don't expose useful public APIs, but you can drive a real browser session. **dev-browser** (MCP, already in the global setup) and **Playwright** both maintain persistent state — log in once, the session stays alive, Claude can navigate the authenticated feed.
+If a provider doesn't cover the lookup, open the feed in a browser and read it directly. If browser automation is available, use it with an authorized session.
 
-**dev-browser workflow (preferred — already wired up):**
-1. User logs into LinkedIn / X once in the dev-browser session
-2. Claude navigates to a target URL (feed, profile, saved search, hashtag)
-3. Claude reads the accessibility tree / page text, extracts posts
-4. Claude scores using the [rubric](#scoring-rubric) and drafts comments
+**Browser workflow:**
+1. User logs into LinkedIn / X if needed
+2. Open the target URL (feed, profile, saved search, hashtag)
+3. Read the page text and collect relevant posts
+4. Score using the [rubric](#scoring-rubric) and draft comments
 5. User reviews and posts manually (don't auto-post — high-stakes, bot detection risk)
 
 **Useful URLs to feed dev-browser:**
@@ -200,15 +205,14 @@ LinkedIn and X don't expose useful public APIs, but you can drive a real browser
 | LinkedIn | Sales Navigator (saved searches), Taplio (engagement) |
 | X | TweetDeck/X Pro (saved columns), Typefully, Taplio, Tweet Hunter |
 
-**Still closed (no good path):**
-- Instagram & TikTok — closed APIs, browser automation is detectable and risky. Use native saved searches / hashtag follows.
+**Instagram & TikTok:** If a provider doesn't cover the lookup, use native saved searches or hashtag follows.
 
 ---
 
 ## Per-Platform Notes
 
 ### LinkedIn
-- **Browser-driven** (dev-browser with persistent session) — see [LinkedIn & X — use the browser](#linkedin--x--use-the-browser)
+- **Browser-driven** (dev-browser with persistent session) — see [LinkedIn & X — use the browser](#linkedin--x--browser-fallback)
 - **First-hour comments matter most** — algorithm weights early engagement heavily. Prioritize posts <2h old from target accounts.
 - Comments with 5+ words get more reach than reactions
 - Replying to other commenters can put you in front of their network
