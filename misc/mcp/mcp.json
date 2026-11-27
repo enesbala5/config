@@ -58,7 +58,6 @@
 		},
 		"coolify-hetzner": {
 			"url": "https://server.enesbala.com/mcp",
-			"enabled": false,
 			"headers": {
 				"Authorization": "Bearer ${COOLIFY_HETZNER_TOKEN}"
 			},

@@ -94,6 +94,15 @@
 			"url": "http://localhost:5181/mcp",
 			"enabled": true
 		},
+		"coolify-hetzner": {
+			"command": "/home/e/config/scripts/utilities/mcp-http.sh",
+			"args": [
+				"https://server.enesbala.com/mcp",
+				"Authorization: Bearer ${COOLIFY_HETZNER_TOKEN}"
+			],
+			"env": {},
+			"enabled": true
+		},
 		"coolify-home": {
 			"command": "/home/e/config/scripts/utilities/mcp-http.sh",
 			"args": [
