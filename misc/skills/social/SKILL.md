@@ -215,6 +215,8 @@ Extract "content atoms" — self-contained moments from any long-form content th
 
 **For surfacing *which* posts to comment on** (top-10 daily lists, brand/competitor monitoring, intent-signal triage), see [references/listening.md](references/listening.md). Includes a scoring rubric and curl recipes for Reddit, Hacker News, and Bluesky.
 
+**For fetching popular posts and keeping only a media type** (carousels, reels, shorts, photos), use the `search-posts` worker at `<config>/misc/modules/social/skills/search-posts/SKILL.md`. It owns provider/tool discovery; this skill still owns delivery.
+
 ### Quality Comments
 
 - Add new insight, not just "Great post!"

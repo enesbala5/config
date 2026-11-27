@@ -15,9 +15,12 @@ reverse-engineered content lessons are at `<repo>/misc/social/learnings/`.
 
 Only what is actually needed lives here. There are no intents, providers,
 rules or pipeline yet; add one with `manage-module / extend` when a real need
-appears, updating the owning index in the same pass. Nested files, if added
-later, follow the read-chain in `manage-module`'s module anatomy: a nested file
-adds or overrides, never restates an ancestor.
+appears, updating the owning index in the same pass. [`skills/`](skills/README.md)
+holds workers for discovery tasks; read a worker only when a task names it, and
+never spend through one without an explicit allowance. Nested files follow the
+read-chain in `manage-module`'s module anatomy: a nested file adds or overrides,
+never restates an ancestor. `SKILL.md` is a worker's entry; its `references/`
+files are read only when it names them.
 
 ## Authority
 

@@ -13,10 +13,17 @@ reverse-engineered social-content lessons derived from
 `<repo>/misc/marketing/instagram-top-posts/`. Projects in other repositories
 keep their own records there; never read across repositories from here.
 
+## Workers
+
+[`skills/`](skills/README.md) holds workers for discovery tasks the router does
+not own: plain Markdown usable by any agent with filesystem and shell access.
+The current worker is `search-posts` (popular posts and media-type filtering).
+The global `social` skill stays the router; a worker never relaxes its gates.
+
 ## Layers in use
 
-None yet. Add a layer only when a real need appears with `manage-module / extend`;
-do not scaffold intents, providers, rules or pipeline in advance.
+No intents, providers, rules or pipeline yet. Add one only when a real need
+appears with `manage-module / extend`; do not scaffold them in advance.
 
 ## Findings
 
