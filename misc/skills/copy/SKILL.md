@@ -1,6 +1,6 @@
 ---
 name: copy
-description: Route copy work to the global copy module. Use when writing or rewriting marketing page copy, editing or refreshing existing copy, drafting X posts or comment replies, or drafting technical how-to blog posts. Picks one intent, then reads only that intent's entry file under <config>/misc/modules/copy/. Rules, gates and records live in the workspace, not here.
+description: Copy workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/copy/.
 ---
 
 # copy

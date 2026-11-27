@@ -1,6 +1,6 @@
 ---
 name: conversion
-description: Route conversion work — audits of pages, onboarding or paywalls, lifecycle email sequence plans, and read-only verification — to the conversion workspace. Picks one intent, then reads only that intent's entry file under <config>/misc/modules/conversion/. Rules, gates and records live in the workspace, not here.
+description: Conversion workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/conversion/.
 ---
 
 # conversion

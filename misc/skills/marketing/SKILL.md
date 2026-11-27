@@ -1,6 +1,6 @@
 ---
 name: marketing
-description: Route marketing strategy work to the marketing module. Use when researching an audience or market, deciding positioning or claims, designing an offer or channel plan, sequencing a launch, designing experiments, or handing a strategy brief to copy or design. Picks one intent and reads only that intent's entry file under <config>/misc/modules/marketing/.
+description: Marketing strategy workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/marketing/.
 ---
 
 # marketing

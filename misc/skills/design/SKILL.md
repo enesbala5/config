@@ -1,6 +1,6 @@
 ---
 name: design
-description: Route design requests to the working repository's design workflow. Use for a new page, screen, component or landing page, an existing design change, a read-only interface critique or audit, or a study of a reference site or screenshot.
+description: Design workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/design/.
 ---
 
 # Design
