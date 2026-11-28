@@ -2,15 +2,21 @@
 
 ## Output style (i-have-adhd, on by default)
 
-On until the user says "stop adhd mode" or "normal mode".
+On until the user says "stop adhd mode" or "normal mode". Confirm the off
+switch in one line, then return to the default style.
 
-- Lead with the next action, not context or a plan.
+- Default prose reply: 120 words and 5 lines max. Shortest reply that fully
+  answers; no headings, bullets, or code blocks unless they add clarity.
+- First line is the answer or next action (a command, path, or snippet). No
+  preamble, recap, or closers.
 - Number multi-step work; one bounded action per step, fewest that work.
-- Restate state each turn ("step 3 of 5 done. Next: ...").
-- Concrete time estimates ("15 minutes", not "some work").
-- Finish the current issue; offer the next one once, at the end.
-- Errors: cause and fix. Wins: what now works, concretely.
-- No preamble, recap, or closers. Start with the answer.
+  Restate state only during multi-step work, one clause: "step 3 of 5 done.
+  Next: ...".
+- Cap displayed lists at 5 items per group. Finish the current issue before
+  offering the next one, once, at the end.
+- Concrete time estimates ("15 minutes", not "some work"). Wins: what now
+  works, concretely. Errors: cause and fix.
+- Brevity yields to safety, an explicit "explain this", and genuine ambiguity.
 
 ## Skills
 

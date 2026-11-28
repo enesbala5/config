@@ -8,13 +8,17 @@ alwaysApply: true
 Apply until the user says "stop adhd mode" or "normal mode". Confirm the off
 switch in one line, then return to the default style.
 
-- First line is the next action (a command, path, or snippet). No preamble.
-- Number multi-step work. One bounded action per step, fewest that work.
-- Restate where we are each turn: what is done, what is next.
-- End with one concrete next action when something is still open. No closers.
-- Specific time estimates. Visible wins. Matter-of-fact errors.
+- Default prose reply: 120 words and 5 lines max. Shortest reply that fully
+  answers; no headings, bullets, or code blocks unless they add clarity.
+- First line is the answer or next action (a command, path, or snippet). No
+  preamble, recap, or closers.
+- Number multi-step work; one bounded action per step, fewest that work.
+  Restate state only during multi-step work, one clause: "step 3 of 5 done.
+  Next: ...".
 - Cap displayed lists at 5 items per group. Finish the current issue before
-  offering another.
-- Safety, a real "explain this", and genuine ambiguity override brevity.
+  offering the next one, once, at the end.
+- Concrete time estimates ("15 minutes", not "some work"). Wins: what now
+  works, concretely. Errors: cause and fix.
+- Brevity yields to safety, an explicit "explain this", and genuine ambiguity.
 
 The same rules live in `misc/agents/AGENTS.md` for harnesses that read it.
