@@ -1,7 +1,8 @@
 # References
 
-Capture formats and templates used by this module. A reference is read only when
-an intent names it.
+Examples of what this module's output could look like. A reference is read only
+when an intent or worker names it; process and skill instructions belong in
+`skills/`, not here.
 
 ## Entries
 

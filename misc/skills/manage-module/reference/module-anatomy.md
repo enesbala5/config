@@ -57,11 +57,35 @@ Workspace: `<config>/misc/modules/<name>/` (global) or
 │   └── <stage>/README.md             # one per stage, adds/overrides only
 ├── projects/                         # per-target records when work is stateful
 │   └── README.md                     # record shape + index convention
-├── references/                       # capture formats and templates
+├── references/                       # examples of what output could look like
 │   └── README.md
-└── rules/                            # reusable rule sets when there are many
-    └── README.md
+├── rules/                            # reusable rule sets when there are many
+│   └── README.md
+└── skills/                           # task-specific workers, added via `extend`
+    ├── README.md                     # worker index; chooser, not read-chain
+    └── <worker>/
+        ├── SKILL.md                  # worker entry
+        └── references/               # read only when the worker names them
 ```
+
+### Closed folder set
+
+The folder set above is closed. A module may use any declared top-level file or
+directory; it does not invent a new sibling folder. Never add `research/`,
+`notes/`, `docs/` or similar to hold work that does not fit — choose an existing
+home:
+
+| Content | Home |
+| --- | --- |
+| How-to instructions and worker steps | `skills/<worker>/SKILL.md` |
+| Backend supplies, reach and spend | `providers/` |
+| Examples of what output could look like | `references/` |
+| Rules that must be true, with lesson evidence | `rules/` |
+| Point-in-time project data | `<repo>/misc/<name>/`, never in the global workspace |
+
+`references/` is an example gallery, not a place for process or skill
+instructions. The lock is a documentation rule: adding a new folder type means
+changing this anatomy first.
 
 Templates for every file above live in [`../templates/`](../templates/).
 
@@ -74,6 +98,9 @@ Templates for every file above live in [`../templates/`](../templates/).
 | `intents/<intent>/README.md` | The sequence for one intent, its gates and handoffs | Other intents' flows, duplicated gates |
 | `providers/README.md` | Index of external backends: supplies, reach, spend | Workflow rules, approval gates, project data |
 | `providers/<provider>/README.md` | Minimal backend contract: supplies, reach, spend; gates point at `AGENTS.md` | Copied lesson text, credentials, signed URLs, gate policy |
+| `skills/README.md` | Worker chooser index | Worker instructions, gates, read-chain prose |
+| `skills/<worker>/SKILL.md` | One worker's instructions and what-to-read table | Gate policy, lesson content, other workers' flows |
+| `skills/<worker>/references/*` | Detail named by that worker | A second worker's flows, project data |
 | `pipeline/README.md` | Stage → lesson-bucket routing | Lesson content |
 | `rules/<...>` | What must be true, with pointers to lesson evidence | Copies of lesson prose |
 | `LEARNINGS.md` | Findings from real work, with status | Guide lessons, final rules |
@@ -83,6 +110,8 @@ Templates for every file above live in [`../templates/`](../templates/).
 
 A nested file does not link to its parents or claim a parent "applies". The reader loads, in order: workspace `README.md` → `AGENTS.md` → relevant index (`pipeline/README.md`) → stage → guide root README → bucket README → named lesson. Cross-file references use `<config>` / `<repo>` token paths, not `../` chains. A nested file only **adds or overrides**; if a rule is missing in the leaf, the nearest ancestor still holds. Never read a whole bucket and never open a second sibling branch for the same question.
 
+`skills/README.md` is a chooser, not part of that chain. Enter a worker at its `SKILL.md` and open its `references/` files only when that worker names them.
+
 ## Extension points
 
 | Change | Cost |
@@ -90,6 +119,7 @@ A nested file does not link to its parents or claim a parent "applies". The read
 | New lesson in the guide | Zero module edits — rules point to buckets |
 | New intent | One folder + one router row + one `AGENTS.md` pointer |
 | New provider | One folder + one row in `providers/README.md` (replace the "none" line) |
+| New worker skill | One folder under `skills/` + one row in `skills/README.md` |
 | New stage/axis | One `pipeline/` folder + one row |
 | New rule set | One file in `rules/` + one index line |
 | New finding | One `LEARNINGS.md` entry with status |
