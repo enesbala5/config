@@ -1,5 +1,6 @@
 {
   "tui.editor.deleteWordBackward": ["ctrl+w", "alt+backspace", "ctrl+backspace"],
+  "tui.editor.deleteToLineStart": "ctrl+shift+k",
   "tui.altScreen.top": ["ctrl+home", "ctrl+alt+up"],
   "tui.altScreen.bottom": ["ctrl+alt+down"],
   "app.session.deleteNoninvasive": [],

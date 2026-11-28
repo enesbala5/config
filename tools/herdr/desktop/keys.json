@@ -57,7 +57,6 @@
     "ctrl-shift-t": "tab.new",
     "ctrl-p": "mod.open:t3-picker",
     "ctrl-alt-p": "mod.open:t3-picker",
-    "ctrl-shift-k": "app.palette",
     "ctrl-shift-p": "app.palette",
     "ctrl-,": "app.settings",
     "ctrl-\\": "layout-controls.side",
