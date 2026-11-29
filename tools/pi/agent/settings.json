@@ -1,7 +1,14 @@
 {
-  "lastChangelogVersion": "1.4.0",
+  "lastChangelogVersion": "1.7.0",
   "defaultProvider": "openai",
   "defaultModel": "gpt-6.2-sol",
+  "enabledModels": [
+    "deepseek/deepseek-flash",
+    "openai/gpt-6-luna",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.2-sol",
+    "home-server/qwen"
+  ],
   "hideThinkingBlock": true,
   "quietStartup": true,
   "packages": [

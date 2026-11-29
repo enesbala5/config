@@ -84,6 +84,8 @@
     modules.home.localAi.enable = true;
 
     home.sessionVariables = {
+      # Disable Pi's startup version check and update notice.
+      PI_SKIP_VERSION_CHECK = "1";
       # Allow all GTK apps to find the xfsettingsd GTK sync module so they
       # don't emit "Failed to load module xfsettingsd-gtk-settings-sync" warnings
       # when xfsettingsd broadcasts the Gtk/Modules XSetting.
