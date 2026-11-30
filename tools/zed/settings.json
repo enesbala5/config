@@ -230,7 +230,7 @@
 	"agent_servers": {
 		"pi-acp": {
 			"default_config_options": {
-    "model": "deepseek/deepseek-flash",
+    "model": "openai/gpt-6-luna",
     "thought_level": "low"
    },
    "type": "registry"

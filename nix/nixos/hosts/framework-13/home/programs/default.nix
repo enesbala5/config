@@ -120,9 +120,6 @@ in
       zed-editor.packages.${system}.default
       cursor-nix.packages.${system}.default
       cursor-nix.packages.${system}.cursor-cli
-      antigravity-nix.packages.${system}.google-antigravity-no-fhs
-      antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs
-      antigravity-nix.packages.${system}.google-antigravity-cli
       grok-bot.packages.${system}.default
       omacut.packages.${system}.default
       zaku.packages.${system}.default # API Client
