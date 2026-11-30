@@ -7,9 +7,34 @@
 {
   programs.waybar = {
     enable = true;
-    # Pull Waybar from nixpkgs-unstable: 25.11 stable is pinned at 0.14.0,
-    # while unstable already has 0.15.0 (the current upstream release).
-    package = unstable.waybar;
+    # Pull Waybar from nixpkgs-unstable, but override to 0.16.0: the locked
+    # nixpkgs still ships 0.15.0, whose workspace buttons send the legacy
+    # `dispatch workspace N` IPC command that Hyprland 0.56 (Lua config)
+    # rejects. 0.16.0 detects the Lua protocol and dispatches accordingly.
+    package = unstable.waybar.overrideAttrs (old: {
+      version = "0.16.0";
+      src = unstable.fetchFromGitHub {
+        owner = "Alexays";
+        repo = "Waybar";
+        tag = "0.16.0";
+        hash = "sha256-mHBaRnquV9tSt8FuaAU9/HG7B8gditQX6p3NgwiLmMY=";
+      };
+      # 0.16.0 added a ModemManager module and changed the cava subproject pin.
+      buildInputs = (old.buildInputs or [ ]) ++ [ unstable.modemmanager ];
+      postUnpack = ''
+        pushd "$sourceRoot"
+        cp -R --no-preserve=mode,ownership ${
+          unstable.fetchFromGitHub {
+            owner = "LukashonakV";
+            repo = "cava";
+            rev = "8d6e963db9cd29c2b3b5a5df1e46bb65c410f9cc";
+            hash = "sha256-tWY3D3sEVFDHJjO/enCu0lEobM1CF4vupavOHgIslnA=";
+          }
+        } subprojects/cava-8d6e963db9cd29c2b3b5a5df1e46bb65c410f9cc
+        patchShebangs .
+        popd
+      '';
+    });
 
     settings = {
       bar = {
