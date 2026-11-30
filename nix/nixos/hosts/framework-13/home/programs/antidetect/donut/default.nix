@@ -1,12 +1,12 @@
 # Donut Browser via the upstream flake's release-start app.
 # Profiles, cookies, and proxy assignment stay inside Donut.
-# Agenix secret is available at runtime for future import scripts (PENDING).
 {
   pkgs,
   lib,
   inputs,
   system,
   config,
+  data,
   ...
 }:
 let
@@ -15,15 +15,22 @@ let
   donut = pkgs.writeShellScriptBin "donut" ''
     exec ${inputs.donutbrowser.apps.${system}.release-start.program} "$@"
   '';
+  importProxies = pkgs.writeShellScriptBin "donut-import-proxies" ''
+    export PROXIES="''${PROXIES:-${config.age.secrets.proxies.path}}"
+    exec ${lib.getExe pkgs.python3} ${./import-proxies.py} "$@"
+  '';
 in
 {
-  home.packages = [ donut ];
+  home.packages = [
+    donut
+    importProxies
+  ];
 
   xdg.desktopEntries.donut = {
     name = "Donut Browser";
     genericName = "Anti-Detect Browser";
     comment = "Open-source anti-detect browser with unlimited profiles";
-    icon = "donut"; # falls back; Donut ships its own on first run
+    icon = "${data.configDirectory}/tools/icons/donut.png";
     exec = "${lib.getExe donut} %U";
     type = "Application";
     terminal = false;
@@ -38,9 +45,4 @@ in
       "x-scheme-handler/https"
     ];
   };
-
-  # PENDING: bulk proxy import script that reads
-  # ${config.age.secrets."proxies-us".path}
-  # and feeds Donut's local API / import format.
-  # Donut exposes a local API on the free tier.
 }

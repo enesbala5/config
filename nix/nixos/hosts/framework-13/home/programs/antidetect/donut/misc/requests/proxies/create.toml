@@ -1,0 +1,25 @@
+[meta]
+version = 1
+
+[http]
+method = "POST"
+url = "http://127.0.0.1:10108/v1/proxies"
+headers = [
+  { name = "Content-Type", value = "application/json" },
+  { name = "Authorization", value = "Bearer REPLACE_WITH_DONUT_TOKEN" },
+]
+
+[http.body]
+type = "json"
+data = '''
+{
+  "name": "Example proxy",
+  "proxy_settings": {
+    "proxy_type": "http",
+    "host": "proxy.example.com",
+    "port": 8080,
+    "username": "example-user",
+    "password": "example-password"
+  }
+}
+'''
