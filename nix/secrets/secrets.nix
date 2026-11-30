@@ -110,9 +110,7 @@ in
 
   # Antidetect browsers (framework-13)
   # -------------------------------
-  # US residential/ISP proxy list / credentials for Donut Browser and AliasMode.
-  # Format suggestion: one proxy per line, or simple JSON entries with host/port/user/pass
-  # so future import scripts can consume it.
-  # Create the secret with: manage-secret proxies-us.age
-  "proxies-us.age" = userConfig;
+  # Multi-country proxy list and credentials; see the antidetect README for the CSV template.
+  # Edit with: manage-secret proxies.age
+  "proxies.age" = userConfig;
 }

@@ -124,7 +124,7 @@ in
   };
 
   # PENDING: bulk proxy import script that reads
-  # ${config.age.secrets."proxies-us".path}
+  # ${config.age.secrets.proxies.path}
   # and feeds AliasMode's Local API or import format.
   # AliasMode exposes Local API + MCP.
 }
