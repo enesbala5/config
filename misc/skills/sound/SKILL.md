@@ -1,6 +1,7 @@
 ---
 name: sound
-description: Sound workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/sound/.
+description: Sound workflow router. Picks one intent and reads only its entry under <config>/misc/modules/sound/.
+disable-model-invocation: true
 ---
 
 # sound

@@ -9,8 +9,8 @@ approval, and the read-chain. Everything else is loaded per intent.
 
 ## Start here
 
-Read the router at `<config>/misc/skills/sound/SKILL.md`. It is the only auto-loaded `sound` skill
-and routes to one intent:
+Read the router at `<config>/misc/skills/sound/SKILL.md`.
+Invoke `sound` explicitly; the router picks one intent:
 
 - **make** — `<config>/misc/modules/sound/intents/make/README.md`
 - **verify** — `<config>/misc/modules/sound/intents/verify/README.md`

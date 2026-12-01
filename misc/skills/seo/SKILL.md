@@ -1,6 +1,7 @@
 ---
 name: seo
-description: SEO audit and planning skill. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name.
+description: SEO audit and planning skill.
+disable-model-invocation: true
 origin: ECC
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: design
-description: Design workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/design/.
+description: Design workflow router. Picks one intent and reads only its entry under <config>/misc/modules/design/.
+disable-model-invocation: true
 ---
 
 # Design

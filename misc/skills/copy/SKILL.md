@@ -1,6 +1,7 @@
 ---
 name: copy
-description: Copy workflow router. Manual only — do not select this skill from a user request; run it only when invoked explicitly by name. Picks one intent and reads only its entry under <config>/misc/modules/copy/.
+description: Copy workflow router. Picks one intent and reads only its entry under <config>/misc/modules/copy/.
+disable-model-invocation: true
 ---
 
 # copy

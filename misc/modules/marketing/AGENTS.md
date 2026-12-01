@@ -9,8 +9,8 @@ approval, and the read-chain. Everything else is loaded per intent.
 
 ## Start here
 
-Read the router at `<config>/misc/skills/marketing/SKILL.md`. It is the only
-auto-loaded `marketing` skill and routes to one intent:
+Read the router at `<config>/misc/skills/marketing/SKILL.md`.
+Invoke `marketing` explicitly; the router picks one intent:
 
 - **research** — `<config>/misc/modules/marketing/intents/research/README.md`
 - **position** — `<config>/misc/modules/marketing/intents/position/README.md`

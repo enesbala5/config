@@ -9,8 +9,8 @@ approval, and the read-chain. Everything else is loaded per intent.
 
 ## Start here
 
-Read the router at `<config>/misc/skills/copy/SKILL.md`. It is the only auto-loaded `copy` skill
-and routes to one intent:
+Read the router at `<config>/misc/skills/copy/SKILL.md`.
+Invoke `copy` explicitly; the router picks one intent:
 
 - **write** — `<config>/misc/modules/copy/intents/write/README.md`
 - **revise** — `<config>/misc/modules/copy/intents/revise/README.md`

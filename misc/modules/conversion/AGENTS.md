@@ -9,8 +9,8 @@ approval, and the read-chain. Everything else is loaded per intent.
 
 ## Start here
 
-Read the router at `<config>/misc/skills/conversion/SKILL.md`. It is the only
-auto-loaded `conversion` skill and routes to one intent:
+Read the router at `<config>/misc/skills/conversion/SKILL.md`.
+Invoke `conversion` explicitly; the router picks one intent:
 
 - **audit** — `<config>/misc/modules/conversion/intents/audit/README.md`
 - **plan** — `<config>/misc/modules/conversion/intents/plan/README.md`
