@@ -13,6 +13,7 @@ Read only the intent you need, then start with the supplied text or sources.
 | User wants | Read |
 | --- | --- |
 | Humanize prose or remove AI writing tells | [Humanize](intents/humanize/README.md) |
+| Check a tweet or short post for AI tells | [Humanize](intents/humanize/README.md) (short-form check) |
 | Build a reusable voice profile from real writing | [Build a profile](intents/profile/README.md) |
 | Match a writing sample or an existing profile | [Apply a sample](intents/apply-sample/README.md) |
 

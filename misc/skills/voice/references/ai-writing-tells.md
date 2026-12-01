@@ -306,6 +306,14 @@ Remove these outright. Nothing here needs rewriting.
 **After:**
 > This function uses a hash map for O(1) lookups, avoiding the O(n²) cost of naive iteration.
 
+## F. Short-form and X tells
+
+Tweets compress the tells above into a few lines. These phrases come from adversarial tweet testing, not the Wikipedia source cited below. Apply them after §1 and §2, and do not count the same construction twice.
+
+**Watch for:** rhetorical self-Q&A ("Why? Because ..."); label openers ("Here's how to do it:", "Fix:", "Result:", "Verdict:", "Moral:", "TL;DR:"); clipped closers ("That's it. That's the ...", "X is still underrated.", "X is a choice, not a ...", "X is a config change, not a ..."); "The #1 reason ...", "What if you ...", "a swarm of multi-agents"; two "etc." in one post; a post wrapped in quotation marks; a wall of text over ~360 characters with no line break; numbers, multipliers, durations, URLs, @handles or model names that the source material does not support.
+
+**Problem:** a tweet has no room for a staged run-up, so a model substitutes a label, a rhetorical question, or a stock closer. The invented detail does the most damage because it reads as evidence. State the claim directly, keep the line breaks the writer uses, and cut any detail the source does not carry. §1 ("Not X but Y") and §2 (one-line closers) apply here too; three or more hits across any sections means the post is not ready.
+
 ## When not to act
 
 Each pattern describes a default choice, and a person can make any one of them on purpose. Act on a *weak alone* tell only when several tells share a passage. Leave a watched phrase alone inside a quotation, a title, a proper name, or a passage that discusses the phrase rather than uses it. Salutations and sign-offs on a letter or comment predate chatbots. Text written before November 30, 2022 is not AI-written. People who judge by feel do little better than chance, and human writing keeps absorbing AI habits. Several tells together are the safeguard.
