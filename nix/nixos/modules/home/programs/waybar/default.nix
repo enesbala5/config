@@ -214,11 +214,6 @@
           format = "⛭ {}";
         };
 
-        # wireplumber = {
-        #   format = "VOL {volume}";
-        #   on-click = "hyprctl dispatch 'hl.dsp.exec_cmd(\"kitty pulsemixer\", { float = true, size = { \"monitor_w * 0.9\", \"monitor_h * 0.8\" }, move = { \"monitor_w * 0.05\", \"monitor_h * 0.1\" } })'";
-        # };
-
         "pulseaudio" = {
           format = "{icon} {volume}%";
           format-muted = "{icon} {volume}% (M)";
@@ -230,7 +225,7 @@
             portable = "♫";
           };
           on-click = "${data.configDirectory}/scripts/audio/mute_toggle.sh";
-          on-click-right = "hyprctl dispatch 'hl.dsp.exec_cmd(\"kitty pulsemixer\", { float = true, size = { \"monitor_w * 0.9\", \"monitor_h * 0.8\" }, move = { \"monitor_w * 0.05\", \"monitor_h * 0.1\" } })'";
+          on-click-right = "kitty --class kitty-pulsemixer pulsemixer";
           # EasyEffects volume is virtual; show the hardware sink instead
           ignored-sinks = [ "Easy Effects Sink" ];
           # min-length = 8;
@@ -249,6 +244,7 @@
           max-length = 10;
           tooltip = true;
           on-click = "vicinae vicinae://launch/@dagimg-dot/vicinae-extension-wifi-commander-0/scan-wifi";
+          on-click-right = "kitty --class kitty-wlctl wlctl";
           tooltip-format = "STR {signalStrength}";
         };
 

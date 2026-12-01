@@ -12,7 +12,18 @@ hl.workspace_rule({ workspace = "1", layout = "monocle" })
 -- Anonymous on purpose. Named rules run first, so a named base rule would beat
 -- the later anonymous profile overrides.
 
-hl.window_rule({ match = { class = "kitty" }, opacity = "1 override 0.95 override 1 override" })
+hl.window_rule({
+	match = { class = "^(kitty|kitty-pulsemixer|kitty-wlctl)$" },
+	opacity = "1 override 0.95 override 1 override",
+})
+
+-- Match dedicated Kitty app IDs so these dialogs float without affecting other terminals.
+hl.window_rule({
+	match = { initial_class = "^kitty-(pulsemixer|wlctl)$" },
+	float = true,
+	size = { "monitor_w * 0.9", "monitor_h * 0.8" },
+	move = { "monitor_w * 0.05", "monitor_h * 0.1" },
+})
 hl.window_rule({ match = { class = "org.kde.dolphin" }, opacity = "0.85 override 0.80 override 0.85 override" })
 hl.window_rule({ match = { class = "thunar" }, opacity = "0.85 override 0.80 override 0.85 override" })
 hl.window_rule({ match = { title = ".*Developer Tools.*" }, opacity = "0.9 override 0.85 override 0.98 override" })
@@ -79,6 +90,13 @@ hl.window_rule({ match = { class = "(Cursor)$" }, center = true })
 hl.window_rule({ match = { class = "(Code)$" }, center = true })
 hl.window_rule({ match = { class = "(dev.zed.Zed-Nightly)$" }, center = true })
 hl.window_rule({ match = { title = "(Zed — Settings)" }, float = true })
+-- Float Donut's profile windows, not the manager. Leave room for Waybar.
+hl.window_rule({
+	match = { initial_class = "^wayfern$" },
+	float = true,
+	size = { "monitor_w * 0.98", "monitor_h * 0.94" },
+	center = true,
+})
 
 hl.window_rule({
 	match = { class = "org.freedesktop.impl.portal.desktop.kde" },
