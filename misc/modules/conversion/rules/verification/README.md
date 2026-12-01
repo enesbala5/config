@@ -10,6 +10,11 @@ Checks before accepting a test, claim or change. Loaded by `verify` only.
   measure the full funnel rather than a single click.
   Evidence: `<config>/misc/guides/conversion/experiments/track-paywall-funnel-metrics.md`
   Evidence: `<config>/misc/guides/conversion/experiments/track-email-benchmarks-by-metric.md`
+- **Popup lift.** Separate impression-to-completion diagnostics from incremental
+  outcomes per eligible visitor against a control; check underlying conversion
+  and annoyance guardrails before accepting lift. Reject benchmark claims
+  without a comparable audience, trigger and denominator.
+  Evidence: `<config>/misc/guides/conversion/experiments/measure-popup-lift-with-guardrails.md`
 - **Classify recommendations.** Separate quick wins from hypotheses worth
   testing; never treat a hypothesis as a settled fix.
   Evidence: `<config>/misc/guides/conversion/experiments/separate-quick-wins-from-tests.md`

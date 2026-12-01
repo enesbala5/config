@@ -1,6 +1,6 @@
 ---
 name: conversion
-description: Conversion workflow router. Picks one intent and reads only its entry under <config>/misc/modules/conversion/.
+description: Conversion workflow router. Routes conversion audits, popup work, flow plans, and read-only reviews. Picks one intent and reads only its entry under <config>/misc/modules/conversion/.
 disable-model-invocation: true
 ---
 
@@ -22,9 +22,10 @@ Read the hard gates first, always: `<config>/misc/modules/conversion/AGENTS.md`.
 
 | The user wants | Intent | Read |
 | --- | --- | --- |
-| to audit a page, form, onboarding step, paywall or email flow | **audit** | `<config>/misc/modules/conversion/intents/audit/README.md` |
-| to design a fix, flow, checklist, upgrade moment or email sequence | **plan** | `<config>/misc/modules/conversion/intents/plan/README.md` |
-| to check an audit or plan against the gates (read-only) | **verify** | `<config>/misc/modules/conversion/intents/verify/README.md` |
+| to audit a page, form (including one inside a popup), onboarding step, paywall or email flow | **audit** | `<config>/misc/modules/conversion/intents/audit/README.md` |
+| to create or improve a popup, modal, slide-in, overlay or announcement banner | **popups** | `<config>/misc/modules/conversion/intents/popups/README.md` |
+| to design a fix, flow, checklist, upgrade moment or email sequence (including post-capture nurture) | **plan** | `<config>/misc/modules/conversion/intents/plan/README.md` |
+| to check an audit, plan, experiment or claim against the gates (read-only) | **verify** | `<config>/misc/modules/conversion/intents/verify/README.md` |
 
 Ambiguous between two intents → check `<config>/misc/modules/conversion/README.md` for a record,
 or ask once. Do not load a second intent's file for the same request. Do not

@@ -9,7 +9,9 @@ not diagnosing a surface (`audit`) or designing a sequence (`plan`).
 `<config>/misc/modules/conversion/AGENTS.md` owns the hard gates. Then read
 `<config>/misc/modules/conversion/rules/README.md` and
 `<config>/misc/modules/conversion/rules/verification/README.md`. Open only named
-lessons in the `experiments/` and `mistakes/` buckets.
+lessons in the `experiments/` and `mistakes/` buckets. For a proposed popup, also read the popup checks in
+`<config>/misc/modules/conversion/rules/design/README.md`, including dismissal
+and unobstructed mobile navigation.
 
 ## Sequence
 
@@ -21,7 +23,7 @@ lessons in the `experiments/` and `mistakes/` buckets.
 3. **Check ethical limits.** Reject manufactured urgency, paywall dark patterns,
    trapping and ignored dismissal.
 4. **Emit a verdict.** Record a read-only verdict with reasons; hand any fix back
-   to `audit` or `plan` with the specific lesson evidence.
+   to the owning intent with the specific lesson evidence.
 
 ## Gates
 
@@ -37,8 +39,9 @@ lessons in the `experiments/` and `mistakes/` buckets.
 ## Handoff
 
 - On success → done (verdict recorded).
-- Diagnosis or design fix needed → `audit` (surface) or `plan` (email).
-- Redesign needed → back to `verify` once `audit`/`plan` supplies the fix.
+- Diagnosis or design fix needed → `audit` (surface), `popups` (overlay behavior), or
+  `plan` (email).
+- Redesign needed → back to `verify` once the owning intent supplies the fix.
 
 ## Never
 

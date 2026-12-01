@@ -1,14 +1,14 @@
 # Plan: Delegate the archive and pointer inventory.
 
-- Status: draft
-- Created: 2026-12-01T13:15:59.957Z
+- Status: complete
+- Created: 2026-12-01T13:59:34.810Z
 - Project: `/home/e/config`
 
 ## Steps
 
-- [ ] 1. Delegate the archive and pointer inventory.
-- [ ] 2. Handle the evidence and routing directly.
-- [ ] 3. Before retiring.
+- [x] 1. Delegate the archive and pointer inventory.
+- [x] 2. Handle the evidence and routing directly.
+- [x] 3. Before retiring.
 
 ## Plan
 

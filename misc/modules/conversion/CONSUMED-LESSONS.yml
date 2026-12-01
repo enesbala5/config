@@ -1,0 +1,12 @@
+version: 1
+entries:
+  - lesson: misc/guides/conversion/page-conversion/match-popup-trigger-to-intent.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/conversion/page-conversion/suppress-repeat-popup-interruptions.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/conversion/page-conversion/make-popup-dismissal-accessible.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/conversion/page-conversion/every-field-has-a-cost.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/conversion/experiments/measure-popup-lift-with-guardrails.md
+    consumed_on: 2026-12-01

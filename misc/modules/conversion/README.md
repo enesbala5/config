@@ -1,7 +1,7 @@
 # Conversion workspace
 
-Audit conversion surfaces and lifecycle flows, plan email sequences, and verify
-changes and tests, using rules derived from the lessons in
+Audit conversion surfaces and lifecycle flows, plan popups and email sequences,
+and verify changes and tests, using rules derived from the lessons in
 `<config>/misc/guides/conversion/`.
 
 Evidence lives in `<config>/misc/guides/conversion/`. The rules here derive from
@@ -14,6 +14,9 @@ Router: `<config>/misc/skills/conversion/SKILL.md`.
 
 - **audit** — `<config>/misc/modules/conversion/intents/audit/README.md` —
   diagnose a page, form, onboarding or paywall surface and recommend fixes.
+- **popups** — `<config>/misc/modules/conversion/intents/popups/README.md` —
+  create or improve the overlay itself: offer, trigger, eligibility, dismissal,
+  accessibility and measurement.
 - **plan** — `<config>/misc/modules/conversion/intents/plan/README.md` —
   design a lifecycle email sequence and any follow-on design decision.
 - **verify** — `<config>/misc/modules/conversion/intents/verify/README.md` —
@@ -51,7 +54,7 @@ with a status. Guide lessons do not change when a finding is verified.
 ## Not yet needed
 
 - `pipeline/` — add only if work needs stage-by-stage lesson routing with
-  per-stage overrides; the three intents currently map directly to buckets.
+  per-stage overrides; the intents already name the rule sets and lessons they use.
 - `projects/` — add only if per-target state must live in the shared workspace
   instead of `<repo>/misc/conversion/`.
 - `references/` — add only if reusable capture formats or templates are needed

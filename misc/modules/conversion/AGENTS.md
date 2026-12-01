@@ -13,6 +13,7 @@ Read the router at `<config>/misc/skills/conversion/SKILL.md`.
 Invoke `conversion` explicitly; the router picks one intent:
 
 - **audit** — `<config>/misc/modules/conversion/intents/audit/README.md`
+- **popups** — `<config>/misc/modules/conversion/intents/popups/README.md`
 - **plan** — `<config>/misc/modules/conversion/intents/plan/README.md`
 - **verify** — `<config>/misc/modules/conversion/intents/verify/README.md`
 
@@ -25,7 +26,7 @@ the evidence behind it. Never mix the two roles in one file.
    evidence; state impact and priority.
 2. **Aha before ask.** A user must experience core value before any upgrade or
    paywall ask.
-3. **One goal per surface.** One primary action per page, form, step or email.
+3. **One goal per surface.** One primary action per page, form, popup, step or email.
 4. **Honest levers only.** No fake urgency, dark patterns or trapping; respect
    dismissal.
 5. **Valid tests.** Pre-commit the hypothesis, define metric tiers and change one
