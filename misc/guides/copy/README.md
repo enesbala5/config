@@ -1,12 +1,13 @@
 # Copy guide
 
-Evidence for the global `copy` module. Sources are verbatim archives of the five
+Evidence for the global `copy` module. Sources are verbatim archives of the six
 global skills the module supersedes; lessons are standalone ideas extracted from
 them. The module holds rules derived from these lessons, never copies of them.
 
 ## Status
 
-Extracted. Five sources archived verbatim; 58 lessons across five buckets, audited.
+Six sources archived verbatim. The first five yielded 58 audited lessons;
+`cold-email` adds six lessons in `outreach/`.
 
 ## Sources
 
@@ -17,6 +18,7 @@ Extracted. Five sources archived verbatim; 58 lessons across five buckets, audit
 | `draft-x-posts` | `misc/skills/draft-x-posts/` | extracted |
 | `comment-response` | `misc/skills/comment-response/` | extracted |
 | `prepare-blog-article` | `misc/skills/prepare-blog-article/` | extracted |
+| `cold-email` | `misc/skills/cold-email/` | extracted |
 
 Archives live in [misc/sources/README.md](misc/sources/README.md). No source is
 edited or deleted while the guide is in use.
@@ -37,10 +39,11 @@ edited or deleted while the guide is in use.
 - `editing/` — focused editing sweeps, quick passes, content refresh.
 - `social/` — X batches and comment replies, voice registers, format bans.
 - `longform/` — technical how-to posts, receipts, structure, frontmatter.
+- `outreach/` — B2B cold email, subject lines, replies and follow-up sequences.
 - `cross-cutting/` — no-fabrication, voice sourcing, ownership, deletion safety.
 
 **Feeds stage** lines name the consuming intent (`write`, `revise`, `social`,
-`longform`, `verify`) because the consuming module ships no pipeline layer.
+`longform`, `outreach`, `verify`) because the consuming module ships no pipeline layer.
 
 ## Consumers
 
