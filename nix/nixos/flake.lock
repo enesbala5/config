@@ -243,6 +243,26 @@
         "type": "github"
       }
     },
+    "delta-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796087248,
+        "narHash": "sha256-IM8fK7tG9xhH+rLRBWMxwCYXfMdf/Oq0ljGuuRJmiCU=",
+        "owner": "zed-industries",
+        "repo": "delta-nix",
+        "rev": "f518f4447d23510c29191bb7a57943ce141e1757",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zed-industries",
+        "repo": "delta-nix",
+        "type": "github"
+      }
+    },
     "donutbrowser": {
       "inputs": {
         "flake-utils": "flake-utils_4",
@@ -1489,6 +1509,7 @@
         "claude-desktop": "claude-desktop",
         "cursor-nix": "cursor-nix",
         "dbflux": "dbflux",
+        "delta-nix": "delta-nix",
         "donutbrowser": "donutbrowser",
         "dsh-nix": "dsh-nix",
         "grok-bot": "grok-bot",
@@ -1512,6 +1533,7 @@
         "stylix": "stylix",
         "vicinae": "vicinae",
         "vicinae-extensions": "vicinae-extensions",
+        "wlctl": "wlctl",
         "zaku": "zaku",
         "zed-editor": "zed-editor",
         "zen-browser": "zen-browser"
@@ -1938,6 +1960,27 @@
         "owner": "vicinaehq",
         "repo": "extensions",
         "rev": "0e3953058fb787d2a96e5ac0cec462440c07cd07",
+        "type": "github"
+      }
+    },
+    "wlctl": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1787245917,
+        "narHash": "sha256-ecjh4pYRLb0Ic/gWmfvEakzeQXhTfBe+zCFtqCsGeKw=",
+        "owner": "aashish-thapa",
+        "repo": "wlctl",
+        "rev": "d08033112918388fab1c44ac54fcf5b53cfcc504",
+        "type": "github"
+      },
+      "original": {
+        "owner": "aashish-thapa",
+        "ref": "v0.1.10",
+        "repo": "wlctl",
         "type": "github"
       }
     },

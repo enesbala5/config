@@ -75,6 +75,11 @@
       # Keep upstream's nixpkgs pin for its Electron and native helpers.
     };
 
+    wlctl = {
+      url = "github:aashish-thapa/wlctl/v0.1.10";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     helium-browser = {
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -90,6 +95,12 @@
 
     zed-editor = {
       url = "github:zed-industries/zed/nightly";
+    };
+
+    delta-nix = {
+      url = "github:zed-industries/delta-nix";
+      # Match the host graphics stack, as recommended by upstream.
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     cursor-nix = {

@@ -28,7 +28,9 @@
     ./penpot-desktop
     ./davinci-resolve
     ./quiet-md
+    ./zed/delta
     ./openscreen
+    ./wlctl
     ./chatgpt
     ./claude-desktop
     ./easyeffects

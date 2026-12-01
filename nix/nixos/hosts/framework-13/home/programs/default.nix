@@ -18,7 +18,9 @@ let
 in
 {
   modules.home.openscreen.enable = true;
+  modules.home.wlctl.enable = true;
   modules.home.penpotDesktop.enable = true;
+  modules.home.zed.delta.enable = true;
 
   # Client for delegating renders to home-server's render-worker.
   modules.home.remoteRender = {
