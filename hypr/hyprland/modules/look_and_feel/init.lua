@@ -1,7 +1,7 @@
 -- Look and feel. Required from hyprland.lua as `require("modules.look_and_feel")`.
 
 -- Super+Shift+F uses internal mode 1 (maximized), not true fullscreen.
-hl.window_rule({ match = { fullscreen_state_internal = 1 }, border_color = "rgba(ffffffff)" })
+hl.window_rule({ match = { fullscreen_state_internal = 1 }, border_color = "rgba(ffffff80)" })
 
 -- The old experimental.xx_color_management_v4 flag is the default color pipeline now.
 hl.config({
