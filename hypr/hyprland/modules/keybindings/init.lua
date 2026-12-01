@@ -56,7 +56,18 @@ hl.bind(super .. " + CTRL + SHIFT + S", hl.dsp.exec_cmd("~/config/scripts/utilit
 hl.bind(super .. " + CTRL + SHIFT + D", hl.dsp.exec_cmd("~/config/scripts/utilities/dnd-toggle.sh"))
 hl.bind(super .. " + CTRL + SHIFT + I", hl.dsp.exec_cmd("hyprpicker -a"))
 
-hl.bind(super .. " + F", hl.dsp.window.float())
+hl.bind(super .. " + F", function()
+	local active = hl.get_active_window()
+	if not active then
+		return
+	end
+
+	-- Restore maximized or fullscreen tiled windows before floating them.
+	if not active.floating and (active.fullscreen or 0) ~= 0 then
+		hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" }))
+	end
+	hl.dispatch(hl.dsp.window.float())
+end)
 hl.bind(super .. " + CTRL + F", hl.dsp.window.fullscreen())
 hl.bind(super .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(super .. " + SHIFT + P", hl.dsp.window.pin())
