@@ -1,0 +1,24 @@
+# Lessons that materially informed a change to this module.
+# Append a new entry for each consumption event; do not replace earlier entries.
+version: 1
+entries:
+  - lesson: misc/guides/seo/cross-cutting/project-context-first.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/cross-cutting/check-the-log-before-spending.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/cross-cutting/confirmation-before-save.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/cross-cutting/stop-if-not-connected.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/audit/live-check-before-ranking.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/audit/shortlist-three-kinds.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/audit/size-the-mechanism.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/keywords/cluster-by-intent.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/local/match-by-cid.md
+    consumed_on: 2026-12-01
+  - lesson: misc/guides/seo/report/one-report-per-subject.md
+    consumed_on: 2026-12-01
