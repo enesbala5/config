@@ -1,15 +1,15 @@
 # Plan: Preserve the source and its evidence.
 
-- Status: draft
-- Created: 2026-12-01T12:47:56.691Z
+- Status: complete
+- Created: 2026-12-01T14:10:53.136Z
 - Project: `/home/e/config`
 
 ## Steps
 
-- [ ] 1. Preserve the source and its evidence.
-- [ ] 2. Copy → outreach.
-- [ ] 3. Routing before retiring the standalone skill.
-- [ ] 4. Standalone skill only after explicit confirmation.
+- [x] 1. Preserve the source and its evidence.
+- [x] 2. Copy → outreach.
+- [x] 3. Routing before retiring the standalone skill.
+- [x] 4. Standalone skill only after explicit confirmation.
 
 ## Plan
 

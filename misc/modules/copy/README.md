@@ -1,6 +1,6 @@
 # copy workspace
 
-write, edit, and publish copy for web pages, X posts, comment replies, and technical blog posts
+Draft and edit copy for web pages, X posts, comment replies, technical blog posts, and B2B cold email.
 
 Evidence lives in `<config>/misc/guides/copy/`. The rules here derive from those lessons; the
 lessons themselves stay unchanged. Read `<config>/misc/modules/copy/AGENTS.md` first for the
@@ -13,6 +13,7 @@ Router: `<config>/misc/skills/copy/SKILL.md`.
 - **write** — `<config>/misc/modules/copy/intents/write/README.md`
 - **revise** — `<config>/misc/modules/copy/intents/revise/README.md`
 - **social** — `<config>/misc/modules/copy/intents/social/README.md`
+- **outreach** — `<config>/misc/modules/copy/intents/outreach/README.md`
 - **longform** — `<config>/misc/modules/copy/intents/longform/README.md`
 - **verify** — `<config>/misc/modules/copy/intents/verify/README.md`
 
@@ -28,8 +29,8 @@ reached and what they cost. "No external providers" is a valid declaration.
 
 ## Rules
 
-Rules live in `<config>/misc/modules/copy/rules/README.md`, split into five sets:
-`page-copy`, `editing`, `social`, `longform`, `cross-cutting`. Each rule states
+Rules live in `<config>/misc/modules/copy/rules/README.md`, split into six sets:
+`page-copy`, `editing`, `social`, `longform`, `outreach`, `cross-cutting`. Each rule states
 what must be true and links to lesson evidence; it never copies lesson text.
 
 ## Records
@@ -43,5 +44,5 @@ Guide lessons do not change when a finding is verified.
 
 ## Not yet needed
 
-- `pipeline/` — add only if the five intents become one ordered pipeline with named stages.
+- `pipeline/` — add only if the intents become one ordered pipeline with named stages.
 - `projects/` — add only if the module itself needs per-target records; today records live in `<repo>/misc/copy/`.

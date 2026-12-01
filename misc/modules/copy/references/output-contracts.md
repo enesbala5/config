@@ -64,8 +64,16 @@ constraints and credits; code blocks are fenced with a language and context
 above. No generated image assets — frontmatter points at expected paths and the
 human adds the files.
 
+## Cold email (`outreach`)
+
+Plain-text subject and body per touch, with a suggested day offset and a short
+angle label for sequences. If the first touch was already sent, mark it as day 0
+and return only the requested remaining touches. Keep rationale, evidence notes,
+and any optional subject or ask alternatives separate from the copy. For rewrites,
+add a short note on what changed and why.
+
 ## Verify report (`verify`)
 
 Read-only findings as `file:line` plus the failed check and the owning intent.
-No edits, no fixes applied. Hand fixes to `write`, `revise`, `social` or
+No edits, no fixes applied. Hand fixes to `write`, `revise`, `social`, `outreach` or
 `longform` as appropriate.

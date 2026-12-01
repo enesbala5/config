@@ -1,6 +1,6 @@
 ---
 name: copy
-description: Copy workflow router. Picks one intent and reads only its entry under <config>/misc/modules/copy/.
+description: Workflow router for web, social, longform, and B2B outreach copy. Manual invocation only. Picks one intent and reads only its entry under <config>/misc/modules/copy/.
 disable-model-invocation: true
 ---
 
@@ -22,11 +22,15 @@ Read the hard gates first, always: `<config>/misc/modules/copy/AGENTS.md`.
 
 | The user wants | Intent | Read |
 | --- | --- | --- |
-| to draft new copy or copy-led content | **write** | `<config>/misc/modules/copy/intents/write/README.md` |
-| to change, polish or continue existing work | **revise** | `<config>/misc/modules/copy/intents/revise/README.md` |
+| to draft or revise B2B cold emails, subject lines or outbound follow-ups | **outreach** | `<config>/misc/modules/copy/intents/outreach/README.md` |
+| to draft other new copy or copy-led content | **write** | `<config>/misc/modules/copy/intents/write/README.md` |
+| to change, polish or continue existing non-outreach copy | **revise** | `<config>/misc/modules/copy/intents/revise/README.md` |
 | to draft X posts or comment replies | **social** | `<config>/misc/modules/copy/intents/social/README.md` |
 | to draft, outline or rewrite a long article | **longform** | `<config>/misc/modules/copy/intents/longform/README.md` |
 | to check or audit, including pre-ship checks | **verify** | `<config>/misc/modules/copy/intents/verify/README.md` |
+
+Warm or opt-in nurture sequences belong to `conversion` → `plan`, not `copy`.
+For a review without edits, use **verify**, including for outreach.
 
 Ambiguous between two intents → check `<config>/misc/modules/copy/README.md` for a record,
 or ask once. Do not load a second intent's file for the same request. Do not

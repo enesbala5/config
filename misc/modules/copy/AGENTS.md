@@ -15,6 +15,7 @@ Invoke `copy` explicitly; the router picks one intent:
 - **write** — `<config>/misc/modules/copy/intents/write/README.md`
 - **revise** — `<config>/misc/modules/copy/intents/revise/README.md`
 - **social** — `<config>/misc/modules/copy/intents/social/README.md`
+- **outreach** — `<config>/misc/modules/copy/intents/outreach/README.md`
 - **longform** — `<config>/misc/modules/copy/intents/longform/README.md`
 - **verify** — `<config>/misc/modules/copy/intents/verify/README.md`
 
@@ -48,14 +49,14 @@ Gates for using one live here, not in the provider docs.
 ## Authority
 
 The human's supplied inputs own each piece of copy: the five page-copy inputs,
-product-marketing context, voice sources, and real receipts. Where one is
-absent, ask and stop — no default audience, voice, or setup is invented. Guide
+product-marketing context, voice sources, and real receipts. If an input required by the owning intent is
+absent, ask and stop — no audience, voice, setup, or proof is invented. Guide
 lessons own the evidence; these rules own how the module applies it.
 
 ## Approval
 
 Copy stays a draft until the human accepts it. This module never posts,
-schedules, publishes, or generates image assets. High-stakes copy needs the
+schedules, sends outreach, publishes, or generates image assets. High-stakes copy needs the
 expert-panel gate before handoff. `verify` is read-only: it reports and hands
 fixes back to the owning intent. A source skill is deleted only after its
 rules and evidence are captured and the user confirms its exact path.
