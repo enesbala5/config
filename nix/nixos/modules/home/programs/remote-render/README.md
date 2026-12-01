@@ -48,7 +48,9 @@ module.
   outputs.json    paths matching --pull, written when CMD finishes
   run.log         stdout + stderr of CMD
   exitcode        worker's exit code (1 when a zero-exit CMD breaks the contract)
-  pid             pid of the detached run.sh
+  pid             pid of the detached run.sh (the process group leader)
+  process.json    pid, /proc start time, and boot id; a mismatch means the
+                  job is dead even if that pid is in use again
 ```
 
 A command runs with the **job root** as its cwd, so `DIR` is `./src`, uploads
@@ -61,13 +63,14 @@ root `../out` is outside the job and is never pulled. A direct command uses
 
 ```
 render-remote run [--job ID] [--out DIR] [--gpu] [--gpu-no-lease]
-                  [--no-wait] [--no-sync]
+                  [--no-wait] [--no-sync] [--keep-out]
                   [--progress GLOB:TOTAL] [--pull GLOB]... [--upload FILE]...
                   DIR -- CMD ARGS...
 render-remote watch  JOB [--out DIR]
 render-remote status JOB
 render-remote pull   JOB [--out DIR]
 render-remote logs   JOB
+render-remote cancel JOB
 ```
 
 `run` syncs first, then starts `render-worker` with `nohup setsid`, and polls
@@ -100,16 +103,34 @@ context-creation crash, not a render failure. That composition renders headless
 in ~3.4 s/frame, so do not use `--gpu` for it until the Mesa/LLVM mismatch is
 fixed.
 
-`status` exits 0 when done, 1 on failure, 3 while still running. Re-running
-with the same `--job` starts the command again unless every named `--pull`
-output is already local, in which case the job is skipped entirely. Sync does
-not use `--delete`, and a rerun does not clear the host `out/` directory, so
-stale files can remain under `src/` and leftover frames can inflate `--progress`
-until the command itself removes them. Reusing the id also makes rsync
-incremental: the first run uploads the full composition, later runs only send
-changes. For a large, unchanged composition, `--no-sync` skips the sync
-entirely and uploads only the files named with `--upload` (recording, config).
-It refuses a job whose `src/` has not been staged yet.
+`status` exits 0 when done, 1 on failure or cancel, 3 while still running.
+Re-running with the same `--job` starts the command again unless every named
+`--pull` output is already local, in which case the job is skipped entirely.
+The sync uses `rsync --delete` (still excluding `out/` and `.git/`) and the
+destination is only that job's `src/`, so a file removed locally is removed on
+the host and nothing outside the job directory is touched. A fresh run also
+clears the host's `out/` and replaces `in/` with this run's `--upload` files,
+so leftover frames cannot inflate `--progress`. `--keep-out` skips that clear
+when resuming or inspecting a partial render; `src/` is still synced with
+`--delete`. Reusing the id keeps rsync incremental. For a large, unchanged
+composition, `--no-sync` skips the sync entirely and uploads only the files
+named with `--upload` (recording, config). It refuses a job whose `src/` has
+not been staged yet.
+
+`cancel JOB` (or `cancel --job JOB`) stops a running job. The host sends
+SIGTERM to the job's process group — `run.sh` was started with `setsid`, so
+Blender and Xvfb are in that group — and `gpu-lease`'s EXIT trap starts
+`llama-cpp.service` again. If anything is still alive after 15 seconds
+(`RENDER_WORKER_CANCEL_TIMEOUT` on the host), cancel escalates to SIGKILL and
+warns that inference may need `sudo systemctl start llama-cpp.service`.
+Canceling a finished or already canceled job does not change `status.json`.
+`watch` and `status` report state `canceled`.
+
+The host records the job pid with its `/proc` start time and the kernel boot
+id (`process.json`). After a reboot or a crash, a reused pid no longer matches,
+so `status` and `watch` mark the job `failed` ("ended without finishing")
+instead of treating it as running. The next `run` of that id can start without
+deleting the job directory by hand.
 
 Both `--progress` and `--pull` globs must have a fixed directory with the
 wildcard only in the last component (`out/frames/*.png`), since expansion uses
@@ -136,10 +157,11 @@ Blender 5.1.1 segfaults under `xvfb-run` on this scene, and `--gpu` would also
 stop `llama-cpp.service`. `--gpu` remains as an explicit opt-in with a warning.
 
 `--start`/`--end` call the composition's `make frames` target and pull back the
-re-baked frames; `make render` itself starts with `rm -rf out/frames`, so a
-failed full render restarts the frame loop. The frames stay on the host for
-inspection. Keep the staged job id and use `--no-sync` for repeated shots to
-avoid uploading the ~53 MB of room assets each time.
+re-baked frames. That path passes `--keep-out`, so the host's existing
+`out/frames` is kept. `make render` itself starts with `rm -rf out/frames`, and
+a full rerun also clears the host `out/` first, so a failed full render
+restarts the frame loop. Keep the staged job id and use `--no-sync` for
+repeated shots to avoid uploading the ~53 MB of room assets each time.
 
 ## Tests
 

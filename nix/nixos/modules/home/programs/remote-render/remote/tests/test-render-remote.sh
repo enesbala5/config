@@ -49,9 +49,19 @@ EOF
 
 cat >"$work/bin/gpu-lease" <<'EOF'
 #!/usr/bin/env bash
+# Not exec'd: a TERM trap has to survive so cancel can prove llama-cpp returns.
 echo lease >>"$FAKE_CALLS"
+restore() {
+  [[ -n "${FAKE_LLAMA_STATE:-}" ]] || return 0
+  printf 'running\n' >"$FAKE_LLAMA_STATE"
+}
+trap restore EXIT
+trap 'exit 143' TERM
 shift # --
-exec "$@"
+if [[ -n "${FAKE_LLAMA_STATE:-}" ]]; then
+  printf 'stopped\n' >"$FAKE_LLAMA_STATE"
+fi
+"$@"
 EOF
 
 cat >"$work/bin/xvfb-run" <<'EOF'
@@ -290,6 +300,8 @@ fi
 run help 0 --help
 expect help "src/blender/main.py"
 expect help "llama-cpp.service"
+expect help "--keep-out"
+expect help "cancel"
 
 # 13. argument errors
 run no-args 2 || true
@@ -298,6 +310,176 @@ run no-dir 2 run --job x || true
 run no-cmd 2 run "$comp" || true
 run bad-progress 2 run --progress nocolon "$comp" -- true || true
 run duplicate-upload 1 run --job dup --upload "$rec" --upload "$work/other/take.mp4" "$comp" -- true || true
+run cancel-usage 2 cancel || true
+
+# 14. cancel stops the process group and lets gpu-lease restore llama-cpp
+export FAKE_LLAMA_STATE="$work/llama-state"
+printf 'running\n' >"$FAKE_LLAMA_STATE"
+if run cancel-start 0 run --job cancel-me --no-wait --gpu --out "$work/out-c" \
+  "$comp" -- bash -c 'sleep 300 & echo $! > child.pid; wait'; then
+  for _ in $(seq 1 50); do
+    [[ -s "$FAKE_REMOTE_HOME/render-jobs/cancel-me/child.pid" ]] && break
+    sleep 0.05
+  done
+  check cancel-stopped test "$(cat "$FAKE_LLAMA_STATE")" = stopped
+  run cancel-once 0 cancel cancel-me || true
+  expect cancel-once "^canceled$"
+  check cancel-llama test "$(cat "$FAKE_LLAMA_STATE")" = running
+  if grep -q SIGKILL "$work/out.txt"; then
+    echo "FAIL cancel-no-kill: graceful cancel escalated"
+    sed 's/^/    /' "$work/out.txt"
+    fails=$((fails + 1))
+  fi
+  child=$(cat "$FAKE_REMOTE_HOME/render-jobs/cancel-me/child.pid")
+  if kill -0 "$child" 2>/dev/null; then
+    echo "FAIL cancel-child: $child still alive"
+    fails=$((fails + 1))
+  fi
+  run cancel-twice 0 cancel cancel-me || true
+  expect cancel-twice "already canceled"
+  run cancel-status 1 status cancel-me || true
+  expect cancel-status "canceled"
+  run cancel-watch 1 watch cancel-me --out "$work/out-c" || true
+  expect cancel-watch "job canceled"
+fi
+unset FAKE_LLAMA_STATE
+
+# 15. a child that ignores SIGTERM is SIGKILL'd, with a warning
+export FAKE_LLAMA_STATE="$work/llama-kill"
+export RENDER_WORKER_CANCEL_TIMEOUT=1
+printf 'running\n' >"$FAKE_LLAMA_STATE"
+run cancel-kill-start 0 run --job cancel-kill --no-wait --gpu --out "$work/out-k" \
+  "$comp" -- bash -c 'trap "" TERM; sleep 300 & echo $! > child.pid; wait' || true
+for _ in $(seq 1 50); do
+  [[ -s "$FAKE_REMOTE_HOME/render-jobs/cancel-kill/child.pid" ]] && break
+  sleep 0.05
+done
+run cancel-kill 0 cancel --job cancel-kill || true
+expect cancel-kill "SIGKILL"
+expect cancel-kill "llama-cpp.service"
+check cancel-kill-llama test "$(cat "$FAKE_LLAMA_STATE")" = running
+child=$(cat "$FAKE_REMOTE_HOME/render-jobs/cancel-kill/child.pid")
+if kill -0 "$child" 2>/dev/null; then
+  echo "FAIL cancel-kill-child: $child still alive"
+  fails=$((fails + 1))
+fi
+unset FAKE_LLAMA_STATE RENDER_WORKER_CANCEL_TIMEOUT
+
+# 16. cancel of a finished job is a no-op; an unknown id is an error
+run cancel-done 0 cancel happy || true
+expect cancel-done "already finished"
+check cancel-done-state jq_ok '.state == "done"' \
+  "$FAKE_REMOTE_HOME/render-jobs/happy/status.json"
+run cancel-missing 1 cancel missing-job || true
+expect cancel-missing "no job"
+
+# 17. a reused pid (start time mismatch) is not "running", and the id can be rerun
+sleep 180 &
+stale_pid=$!
+stale_job="$FAKE_REMOTE_HOME/render-jobs/stale"
+mkdir -p "$stale_job"
+(
+  cd "$stale_job"
+  "$work/bin/render-worker" adopt "$stale_pid"
+  jq '.starttime = 1' process.json >process.json.tmp
+  mv process.json.tmp process.json
+  printf '%s\n' '{"version":1,"state":"running","started_at":"x","updated_at":"x"}' >status.json
+)
+run stale-status 1 status stale || true
+expect stale-status "ended without finishing"
+check stale-state jq_ok '.state == "failed" and .error == "ended without finishing"' \
+  "$stale_job/status.json"
+run stale-rerun 0 run --job stale --out "$work/out-stale" --pull 'out/macbook.mp4' \
+  "$comp" -- make -C src render OUT=../out RECORDING=../in/take.mp4 || true
+expect stale-rerun "all done"
+kill "$stale_pid" 2>/dev/null || true
+
+# 18. a boot-id change (reboot) is the same kind of stale job
+sleep 180 &
+boot_pid=$!
+boot_job="$FAKE_REMOTE_HOME/render-jobs/bootid"
+mkdir -p "$boot_job"
+(
+  cd "$boot_job"
+  "$work/bin/render-worker" adopt "$boot_pid"
+  printf '%s\n' '{"version":1,"state":"running","started_at":"x","updated_at":"x"}' >status.json
+)
+printf 'not-this-boot\n' >"$work/other-boot"
+RENDER_WORKER_BOOT_ID_FILE="$work/other-boot" run boot-status 1 status bootid || true
+expect boot-status "ended without finishing"
+check boot-state jq_ok '.state == "failed"' "$boot_job/status.json"
+kill "$boot_pid" 2>/dev/null || true
+
+# 19. reusing a job id deletes stale src/ files and leftover outputs
+echo precious >"$FAKE_REMOTE_HOME/precious"
+mkdir -p "$FAKE_REMOTE_HOME/render-jobs/tidy"
+echo neighbor >"$FAKE_REMOTE_HOME/render-jobs/tidy/neighbor.txt"
+echo outside >"$FAKE_REMOTE_HOME/render-jobs/unrelated.txt"
+echo extra >"$comp/extra.txt"
+echo note >"$work/other/note.txt"
+run tidy1 0 run --job tidy --out "$work/out-tidy" --pull 'out/macbook.mp4' \
+  --upload "$rec" --upload "$work/other/note.txt" "$comp" \
+  -- make -C src render OUT=../out RECORDING=../in/take.mp4 || true
+tidy="$FAKE_REMOTE_HOME/render-jobs/tidy"
+echo stale >"$tidy/src/removed.txt"
+mkdir -p "$tidy/out/frames"
+echo leftover >"$tidy/out/frames/9999.png"
+echo oldcfg >"$tidy/in/old.json"
+rm -f "$comp/extra.txt" "$work/out-tidy/macbook.mp4"
+run tidy2 0 run --job tidy --out "$work/out-tidy" --pull 'out/macbook.mp4' \
+  --upload "$rec" "$comp" \
+  -- make -C src render OUT=../out RECORDING=../in/take.mp4 || true
+check tidy-extra test ! -e "$tidy/src/extra.txt"
+check tidy-removed test ! -e "$tidy/src/removed.txt"
+check tidy-frame test ! -e "$tidy/out/frames/9999.png"
+check tidy-old-in test ! -e "$tidy/in/old.json"
+check tidy-note test ! -e "$tidy/in/note.txt"
+check tidy-take test -f "$tidy/in/take.mp4"
+check tidy-neighbor test -f "$tidy/neighbor.txt"
+check tidy-precious test -f "$FAKE_REMOTE_HOME/precious"
+check tidy-unrelated test -f "$FAKE_REMOTE_HOME/render-jobs/unrelated.txt"
+check tidy-scene test -f "$tidy/src/scene.json"
+
+# 20. --keep-out keeps partial outputs; src/ is still limited to the job
+echo stale2 >"$tidy/src/removed-again.txt"
+mkdir -p "$tidy/out/frames"
+echo leftover >"$tidy/out/frames/9999.png"
+echo oldcfg >"$tidy/in/old.json"
+rm -f "$work/out-tidy/macbook.mp4"
+run tidy3 0 run --job tidy --keep-out --out "$work/out-tidy" --pull 'out/macbook.mp4' \
+  --upload "$rec" "$comp" \
+  -- make -C src render OUT=../out RECORDING=../in/take.mp4 || true
+check tidy-keep-frame test -f "$tidy/out/frames/9999.png"
+check tidy-keep-in test -f "$tidy/in/old.json"
+check tidy-keep-src test ! -e "$tidy/src/removed-again.txt"
+check tidy-keep-neighbor test -f "$tidy/neighbor.txt"
+
+# 21. a src/ symlink is replaced, never used as an rsync --delete target
+secret="$work/secret-tree"
+mkdir -p "$secret"
+echo topsecret >"$secret/file"
+linkjob="$FAKE_REMOTE_HOME/render-jobs/linked"
+mkdir -p "$linkjob"
+ln -s "$secret" "$linkjob/src"
+run linked 0 run --job linked --out "$work/out-link" --pull 'out/macbook.mp4' \
+  "$comp" -- make -C src render OUT=../out RECORDING=../in/take.mp4 || true
+check link-secret test -f "$secret/file"
+check link-real test ! -L "$linkjob/src"
+check link-scene test -f "$linkjob/src/scene.json"
+outsecret="$work/out-secret"
+mkdir -p "$outsecret"
+echo hidden >"$outsecret/file"
+outjob="$FAKE_REMOTE_HOME/render-jobs/outlink"
+mkdir -p "$outjob/in"
+ln -s "$outsecret" "$outjob/out"
+if ! (cd "$outjob" && "$work/bin/render-worker" reset) >"$work/reset.txt" 2>&1; then
+  echo "FAIL reset-symlink"
+  sed 's/^/    /' "$work/reset.txt"
+  fails=$((fails + 1))
+fi
+check reset-secret test -f "$outsecret/file"
+check reset-not-link test ! -L "$outjob/out"
+check reset-dir test -d "$outjob/out"
 
 if ((fails)); then
   echo "$fails failure(s)"

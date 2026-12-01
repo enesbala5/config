@@ -22,13 +22,14 @@ usage() {
   cat <<'EOF'
 usage:
   render-remote run [--job ID] [--out DIR] [--gpu] [--gpu-no-lease]
-                    [--no-wait] [--no-sync]
+                    [--no-wait] [--no-sync] [--keep-out]
                     [--progress GLOB:TOTAL] [--pull GLOB]... [--upload FILE]...
                     DIR -- CMD ARGS...
   render-remote watch  JOB [--out DIR]    re-attach: show progress, pull as files finish
   render-remote status JOB                one-shot summary
   render-remote pull   JOB [--out DIR]    fetch finished files, do not wait
   render-remote logs   JOB                print the job's run.log from the host
+  render-remote cancel JOB                stop a running job (SIGTERM, then SIGKILL)
 
   run       syncs DIR to the render host, uploads extra FILEs to in/, then runs
             CMD with the job directory as cwd. Paths from that cwd: DIR is
@@ -47,10 +48,18 @@ usage:
   --gpu-no-lease wrap CMD in xvfb-run -a only; llama-cpp keeps running.
   --no-sync skip syncing DIR; use an existing job's staged src/ and upload only
             the per-shot files with --upload (reuse the same --job).
+  --keep-out do not clear the host's out/ or in/ before starting. src/ is still
+            synced with --delete. Use this to resume or inspect a partial render.
   --job     lowercase kebab-case id (default: basename of DIR plus a stamp).
-            Reuse an id to make rsync incremental and to reuse staged assets.
+            Reuse an id to sync incrementally. A new run deletes source files
+            that are gone locally (--delete, only under that job's src/) and
+            clears out/ and in/ unless --keep-out.
+  cancel    SIGTERM the job's process group so gpu-lease's EXIT trap restarts
+            llama-cpp.service. SIGKILL follows only after a timeout, and that
+            path warns that inference may need a manual restart. Canceling a
+            finished or already canceled job does not change its status.
 
-exit: 0 all done and pulled, 1 failed, 2 usage, 3 status: still running
+exit: 0 all done and pulled, 1 failed or canceled, 2 usage, 3 status: still running
 The job keeps running on the host if this command or the laptop stops.
 Env: RENDER_REMOTE_HOST, RENDER_REMOTE_ROOT, RENDER_REMOTE_POLL (seconds).
 EOF
@@ -80,7 +89,9 @@ fetch_state() {
   local raw
   raw=$("${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF'
 cd "$1" 2>/dev/null || { echo nojob; exit 0; }
-if [ -f pid ] && kill -0 "$(cat pid)" 2>/dev/null; then echo alive=1; else echo alive=0; fi
+# check rewrites a stale "running" status when the recorded process is gone
+# or was reused after a reboot (start time / boot id no longer match).
+render-worker check
 if [ -f exitcode ]; then echo "exit=$(cat exitcode)"; else echo exit=none; fi
 echo ---
 cat status.json 2>/dev/null || true
@@ -211,6 +222,11 @@ watch_job() {
       echo "full log: render-remote logs $JOB" >&2
       die "job failed; finished files were copied to $OUT_DIR. Fix and rerun with: --job $JOB"
     fi
+    if [[ "$state" == canceled ]]; then
+      echo "job canceled on $HOST" >&2
+      jq -r '.error // empty' <<<"$STATUS_JSON" >&2
+      die "start it again with: render-remote run --job $JOB"
+    fi
     if [[ "$ALIVE" == 0 ]]; then
       echo "job process is gone ($HOST:$ROOT/$JOB, exit=$EXIT_CODE); last log lines:" >&2
       remote_log_tail >&2
@@ -221,7 +237,7 @@ watch_job() {
 }
 
 cmd_run() {
-  local JOB="" OUT_DIR="" progress="" gpu=0 no_lease=0 no_wait=0 no_sync=0
+  local JOB="" OUT_DIR="" progress="" gpu=0 no_lease=0 no_wait=0 no_sync=0 keep_out=0
   local uploads=() pulls=() dir="" cmd=()
   while (($#)); do
     case "$1" in
@@ -234,6 +250,7 @@ cmd_run() {
       --gpu-no-lease) gpu=1; no_lease=1; shift ;;
       --no-wait) no_wait=1; shift ;;
       --no-sync) no_sync=1; shift ;;
+      --keep-out) keep_out=1; shift ;;
       -h | --help) usage; exit 0 ;;
       --)
         shift
@@ -289,12 +306,20 @@ cmd_run() {
   fi
   remember_out
 
-  # Preflight and job directory creation in one round trip.
+  # Preflight, real job directories, and liveness in one round trip.
+  # --delete is applied later, and only to $ROOT/$JOB/src/. ensure makes src/
+  # a real directory inside the job first, so a symlink cannot point it outside.
   local pre
   pre=$("${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF'
 set -e
-mkdir -p "$1/src" "$1/out" "$1/in"
+mkdir -p -- "$1"
 if command -v render-worker >/dev/null 2>&1; then echo worker=1; else echo worker=0; fi
+if command -v render-worker >/dev/null 2>&1; then
+  (cd -- "$1" && render-worker ensure)
+  (cd -- "$1" && render-worker check)
+else
+  echo alive=0
+fi
 tools=""
 for t in make jq blender ffmpeg; do
   command -v "$t" >/dev/null 2>&1 && tools="$tools $t"
@@ -303,7 +328,6 @@ echo "tools:$tools"
 if command -v xvfb-run >/dev/null 2>&1; then echo xvfb=1; else echo xvfb=0; fi
 if command -v gpu-lease >/dev/null 2>&1; then echo lease=1; else echo lease=0; fi
 if command -v setsid >/dev/null 2>&1; then echo setsid=1; else echo setsid=0; fi
-if [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null; then echo alive=1; else echo alive=0; fi
 find "$1/src" -type f -print -quit 2>/dev/null | sed 's/.*/srcfiles=1/'
 EOF
   ) || die "cannot reach $HOST over ssh"
@@ -335,7 +359,17 @@ EOF
     echo "reusing staged $HOST:$ROOT/$JOB/src/ (no sync)"
   else
     echo "uploading $dir to $HOST:$ROOT/$JOB/src/"
-    "${RSYNC[@]}" --exclude 'out/' --exclude '.git/' -- "$dir/" "$HOST:$ROOT/$JOB/src/" || die "upload failed"
+    # --delete is not in the shared RSYNC array: pull and --upload must not
+    # delete. The destination is only this job's src/, and out/ and .git/ stay
+    # excluded (and are not deleted, because --delete-excluded is not set).
+    "${RSYNC[@]}" --delete --exclude 'out/' --exclude '.git/' -- "$dir/" "$HOST:$ROOT/$JOB/src/" || die "upload failed"
+  fi
+  if ((keep_out == 0)); then
+    "${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF' || die "could not clear out/ and in/ on $HOST"
+set -euo pipefail
+cd -- "$1"
+render-worker reset
+EOF
   fi
   if ((${#uploads[@]})); then
     echo "uploading ${#uploads[@]} extra file(s) to $HOST:$ROOT/$JOB/in/"
@@ -360,10 +394,17 @@ EOF
   } | "${SSH[@]}" "$HOST" "cat > '$ROOT/$JOB/run.sh'"
 
   "${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF' || die "could not start the job on $HOST"
-cd "$1" || exit 1
-rm -f exitcode status.json outputs.json pid
+set -euo pipefail
+cd -- "$1"
+rm -f exitcode status.json outputs.json pid process.json
 nohup setsid bash run.sh >run.log 2>&1 </dev/null &
-echo $! >pid
+pid=$!
+if ! render-worker adopt "$pid"; then
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  echo "job process did not stay up; last log lines:" >&2
+  tail -n 15 run.log >&2 || true
+  exit 1
+fi
 EOF
   echo "started job $JOB on $HOST"
   echo "re-attach any time: render-remote watch $JOB"
@@ -440,10 +481,39 @@ cmd_status() {
       echo "full log: render-remote logs $JOB" >&2
       exit 1
       ;;
+    canceled)
+      echo "job canceled" >&2
+      jq -r '.error // empty' <<<"$STATUS_JSON" >&2
+      exit 1
+      ;;
     *) [[ "$ALIVE" == 1 ]] && exit 3
        echo "process is gone without finishing (exit=$EXIT_CODE)" >&2
        exit 1 ;;
   esac
+}
+
+cmd_cancel() {
+  local JOB=""
+  if [[ "${1:-}" == --job ]]; then
+    JOB=${2:?--job needs a value}
+    shift 2
+  else
+    JOB=${1:-}
+    shift || true
+  fi
+  (($# == 0)) || usage_error "cancel takes only a job id"
+  [[ -n "$JOB" ]] || usage_error "cancel needs a job id"
+  valid_job "$JOB"
+  local raw
+  raw=$("${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF'
+set -euo pipefail
+if [[ ! -d "$1" ]]; then echo nojob; exit 0; fi
+cd -- "$1"
+render-worker cancel
+EOF
+  ) || die "cannot reach $HOST over ssh"
+  [[ "$raw" != nojob* ]] || die "no job '$JOB' on $HOST under $ROOT"
+  printf '%s\n' "$raw"
 }
 
 subcommand=${1:-}
@@ -454,6 +524,7 @@ case "$subcommand" in
   pull) cmd_pull "$@" ;;
   logs) cmd_logs "$@" ;;
   status) cmd_status "$@" ;;
+  cancel) cmd_cancel "$@" ;;
   -h | --help | help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

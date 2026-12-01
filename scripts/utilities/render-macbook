@@ -122,6 +122,9 @@ if [[ -n "$config" ]]; then
 fi
 
 args=(run --pull "$pull")
+# Frame ranges rebake into the existing out/frames. A full `make render` already
+# clears out/frames, so render-remote may reset the host out/ on that path.
+((range == 0)) || args+=(--keep-out)
 [[ -z "$out" ]] || args+=(--out "$out")
 [[ -z "$job" ]] || args+=(--job "$job")
 [[ -z "$progress" ]] || args+=(--progress "$progress")
