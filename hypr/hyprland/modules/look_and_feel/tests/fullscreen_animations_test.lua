@@ -19,7 +19,7 @@ hl = {
 local function reset(window)
 	active, events, animations, timers = window, {}, {}, {}
 	hl.explicit_fullscreen_toggle = nil
-	dofile("hypr/hyprland/modules/look_and_feel/fullscreen_animations.lua")
+	return dofile("hypr/hyprland/modules/look_and_feel/fullscreen_animations.lua")
 end
 local function expectEnabled(enabled)
 	local spec = animations[#animations]
@@ -186,4 +186,41 @@ expectEnabled(false)
 reset(nil)
 events["hyprland.start"]()
 expectEnabled(true)
+-- Super+F must enable the animation before either dispatcher changes geometry.
+for _, mode in ipairs({ 1, 2 }) do
+	local controller = reset({ fullscreen = mode, floating = false })
+	expectEnabled(false)
+	local moduleName = "modules.look_and_feel.fullscreen_animations"
+	package.loaded[moduleName] = controller
+	local function dispatchers()
+		return setmetatable({}, { __index = function(_, name)
+			return function() return name end
+		end })
+	end
+	hl.dsp = dispatchers()
+	hl.dsp.window, hl.dsp.workspace = dispatchers(), dispatchers()
+	local toggleFloat
+	hl.bind = function(key, action)
+		if key == "SUPER + F" then toggleFloat = action end
+	end
+	hl.dispatch = function(action)
+		expectEnabled(true)
+		if action == "fullscreen_state" then
+			assert(active.fullscreen == mode)
+			active.fullscreen = 0
+			events["window.fullscreen"]()
+		else
+			assert(action == "float" and active.fullscreen == 0)
+			active.floating = not active.floating
+		end
+	end
+	dofile("hypr/hyprland/modules/keybindings/init.lua")
+	toggleFloat()
+	assert(active.floating and active.fullscreen == 0)
+	assert(not timer(80).enabled and not timer(suppressDelay).enabled)
+	active = { fullscreen = mode, floating = false }
+	events["window.active"]()
+	expectEnabled(false)
+end
+
 print("fullscreen_animations: all tests passed")

@@ -95,3 +95,12 @@ end
 
 -- Also apply on config reload, including when a window is already fullscreen.
 setSuppressed(activeIsFullscreen())
+
+return {
+	prepare_exit = function()
+		-- Enable before a dispatcher sets the new geometry, not after its event.
+		restoreTimer:set_enabled(false)
+		suppressTimer:set_enabled(false)
+		setSuppressed(false)
+	end,
+}

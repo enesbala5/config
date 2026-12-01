@@ -1,5 +1,7 @@
 -- Keybindings. Required from hyprland.lua as `require("modules.keybindings")`.
 
+local fullscreenAnimations = require("modules.look_and_feel.fullscreen_animations")
+
 local terminal = "kitty"
 local helium = "helium --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --remote-allow-origins=*"
 local textEditor = "obsidian"
@@ -64,6 +66,7 @@ hl.bind(super .. " + F", function()
 
 	-- Restore maximized or fullscreen tiled windows before floating them.
 	if not active.floating and (active.fullscreen or 0) ~= 0 then
+		fullscreenAnimations.prepare_exit()
 		hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" }))
 	end
 	hl.dispatch(hl.dsp.window.float())
