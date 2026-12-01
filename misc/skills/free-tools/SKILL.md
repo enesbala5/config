@@ -174,6 +174,6 @@ Rate each factor 1-5:
 
 - **marketing** (`plan` intent): For downloadable content lead magnets (ebooks, checklists, templates)
 - **conversion** (`audit`): For optimizing the tool's landing page
-- **seo-audit**: For SEO-optimizing the tool
+- **seo** (module, `audit` intent): For SEO-optimizing the tool
 - **analytics**: For measuring tool usage
 - **conversion** (`plan`): For nurturing leads from the tool

@@ -1,155 +1,45 @@
 ---
 name: seo
-description: SEO audit and planning skill.
+description: Route SEO audit, keyword research, keyword clustering, competitor analysis, competitive landscape, local SEO and link prospecting requests to the seo workspace. Picks one intent, then reads only that intent's entry file under <config>/misc/modules/seo/. Rules, gates, provider contract and records live in the workspace, not here.
 disable-model-invocation: true
-origin: ECC
 ---
 
-# SEO
+# seo
 
-Improve search visibility through technical correctness, performance, and content relevance, not gimmicks.
+This skill only picks an intent and the one file to read next. Hard gates,
+intent entries and lessons learned from real work live in `<config>/misc/modules/seo/`.
+The evidence lives in `<config>/misc/guides/seo/`. Do not restate rules here, copy lesson
+content, or invent a parallel process.
 
-## When to Use
+Resolve roots from the request, not from this file's directory depth:
+`<config>` is the global home root (the verified config checkout). This router is
+`<config>/misc/skills/seo/SKILL.md`; the workspace is `<config>/misc/modules/seo/`.
+Per-project records live in `<repo>/misc/seo/` in the working repository; name that path,
+never link across roots.
+Read the hard gates first, always: `<config>/misc/modules/seo/AGENTS.md`.
 
-Use this skill when:
-- auditing crawlability, indexability, canonicals, or redirects
-- improving title tags, meta descriptions, and heading structure
-- adding or validating structured data
-- improving Core Web Vitals
-- doing keyword research and mapping keywords to URLs
-- planning internal linking or sitemap / robots changes
+## Pick one intent
 
-## How It Works
+| The user wants | Intent | Read |
+| --- | --- | --- |
+| an SEO audit or review of a domain, with a shareable report | **audit** | `<config>/misc/modules/seo/intents/audit/README.md` |
+| to discover or evaluate keyword opportunities | **keywords** | `<config>/misc/modules/seo/intents/keywords/README.md` |
+| to group keywords into page-level clusters or check cannibalization | **clustering** | `<config>/misc/modules/seo/intents/clustering/README.md` |
+| a deep analysis of one named competitor | **competitor** | `<config>/misc/modules/seo/intents/competitor/README.md` |
+| a market-level read across several competitors | **landscape** | `<config>/misc/modules/seo/intents/landscape/README.md` |
+| to fix Google Maps or local-pack visibility for a business | **local** | `<config>/misc/modules/seo/intents/local/README.md` |
+| link prospects, contact paths or outreach angles | **links** | `<config>/misc/modules/seo/intents/links/README.md` |
 
-### Principles
+A tool-agnostic technical or on-page review reads the `seo-fundamentals` worker at
+`<config>/misc/modules/seo/skills/seo-fundamentals/SKILL.md`; a finished report is always
+written through the `seo-report` worker at
+`<config>/misc/modules/seo/skills/seo-report/SKILL.md`. The provider call inventory is
+`<config>/misc/modules/seo/providers/openseo/mcp-calls.md`.
 
-1. Fix technical blockers before content optimization.
-2. One page should have one clear primary search intent.
-3. Prefer long-term quality signals over manipulative patterns.
-4. Mobile-first assumptions matter because indexing is mobile-first.
-5. Recommendations should be page-specific and implementable.
+Ambiguous between two intents → check `<config>/misc/modules/seo/README.md`,
+or ask once. Do not load a second intent's file for the same request. Do not
+open guide lessons or worker references until the intent file names them.
+The router owns intent selection; the workspace owns gates and delivery.
 
-### Technical SEO checklist
-
-#### Crawlability
-
-- `robots.txt` should allow important pages and block low-value surfaces
-- no important page should be unintentionally `noindex`
-- important pages should be reachable within a shallow click depth
-- avoid redirect chains longer than two hops
-- canonical tags should be self-consistent and non-looping
-
-#### Indexability
-
-- preferred URL format should be consistent
-- multilingual pages need correct hreflang if used
-- sitemaps should reflect the intended public surface
-- no duplicate URLs should compete without canonical control
-
-#### Performance
-
-- LCP < 2.5s
-- INP < 200ms
-- CLS < 0.1
-- common fixes: preload hero assets, reduce render-blocking work, reserve layout space, trim heavy JS
-
-#### Structured data
-
-- homepage: organization or business schema where appropriate
-- editorial pages: `Article` / `BlogPosting`
-- product pages: `Product` and `Offer`
-- interior pages: `BreadcrumbList`
-- Q&A sections: `FAQPage` only when the content truly matches
-
-### On-page rules
-
-#### Title tags
-
-- aim for roughly 50-60 characters
-- put the primary keyword or concept near the front
-- make the title legible to humans, not stuffed for bots
-
-#### Meta descriptions
-
-- aim for roughly 120-160 characters
-- describe the page honestly
-- include the main topic naturally
-
-#### Heading structure
-
-- one clear `H1`
-- `H2` and `H3` should reflect actual content hierarchy
-- do not skip structure just for visual styling
-
-### Keyword mapping
-
-1. define the search intent
-2. gather realistic keyword variants
-3. prioritize by intent match, likely value, and competition
-4. map one primary keyword/theme to one URL
-5. detect and avoid cannibalization
-
-### Internal linking
-
-- link from strong pages to pages you want to rank
-- use descriptive anchor text
-- avoid generic anchors when a more specific one is possible
-- backfill links from new pages to relevant existing ones
-
-## Examples
-
-### Title formula
-
-```text
-Primary Topic - Specific Modifier | Brand
-```
-
-### Meta description formula
-
-```text
-Action + topic + value proposition + one supporting detail
-```
-
-### JSON-LD example
-
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "Article",
-  "headline": "Page Title Here",
-  "author": {
-    "@type": "Person",
-    "name": "Author Name"
-  },
-  "publisher": {
-    "@type": "Organization",
-    "name": "Brand Name"
-  }
-}
-```
-
-### Audit output shape
-
-```text
-[HIGH] Duplicate title tags on product pages
-Location: src/routes/products/[slug].tsx
-Issue: Dynamic titles collapse to the same default string, which weakens relevance and creates duplicate signals.
-Fix: Generate a unique title per product using the product name and primary category.
-```
-
-## Anti-Patterns
-
-| Anti-pattern | Fix |
-| --- | --- |
-| keyword stuffing | write for users first |
-| thin near-duplicate pages | consolidate or differentiate them |
-| schema for content that is not actually present | match schema to reality |
-| content advice without checking the actual page | read the real page first |
-| generic “improve SEO” outputs | tie every recommendation to a page or asset |
-
-## Related Skills
-
-- `seo-specialist`
-- `frontend-patterns`
-- `voice`
-- `market-research`
+Stop after naming the intent and reading its file. The intent file and
+`<config>/misc/modules/seo/AGENTS.md` own the next step, including approval and any changes.
