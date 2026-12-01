@@ -214,9 +214,12 @@ Apply changes to `kitty.nix` with Home Manager and reload Kitty's configuration.
 
 ### Plan files
 
-Plan mode saves each plan to `<repo>/misc/plans/YYYY-MM-DD-HHMM-<slug>.md`, with
-status, project, checklist, and the full plan. The file is refreshed as steps
-complete and marked `complete` when the plan finishes.
+Plan mode saves each plan in a topic subdirectory of `<repo>/misc/plans/`,
+with status, project, checklist, and the full plan. It reuses the most relevant
+existing subdirectory based on the plan title; otherwise it creates a readable
+slug-named directory (for example `misc/plans/fix-login/`) and writes
+`fix-login.md` inside. There are no date prefixes. The file is refreshed as
+steps complete and marked `complete` when the plan finishes.
 
 Resolution order:
 
@@ -225,6 +228,11 @@ Resolution order:
 2. Otherwise `misc/plans` in the repo root, if it already exists.
 3. Otherwise pi asks whether to create `misc/plans`. Declining disables plan
    files for that session; it never adds the folder silently.
+
+Within that root, plan mode selects an existing topic/project subdirectory by
+matching its name against the plan title. If none matches, it creates a
+human-readable slug directory from the title. An `AGENTS.md` override is also
+organized this way unless the override points directly at a desired plan folder.
 
 Supported overrides (any one line):
 

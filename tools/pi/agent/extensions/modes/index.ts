@@ -19,8 +19,8 @@
  * - Plan mode writes every plan to a markdown file on disk.
  * - Override the directory with a line in AGENTS.md, e.g.
  *   "Use docs/plans to store plans" or "plans-dir: docs/plans".
- * - Otherwise it uses misc/plans when that directory exists, and asks before
- *   creating it in the current repo.
+ * - Otherwise it stores plans in a matching project/topic subdirectory of
+ *   misc/plans, creating a readable topic directory when needed.
  *
  * Commands:
  * - /mode [name]  show the current mode, or switch to one
@@ -33,7 +33,7 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, TextContent } from "@earendil-works/pi-ai";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -225,7 +225,7 @@ export default function modesExtension(pi: ExtensionAPI): void {
 	}
 
 	/**
-	 * Resolve where plans go, in order: AGENTS.md override, existing misc/plans,
+	 * Resolve the plans root, in order: AGENTS.md override, existing misc/plans,
 	 * then ask before creating misc/plans. The answer is cached for the session.
 	 */
 	async function resolvePlanDir(ctx: ExtensionContext): Promise<string | null> {
@@ -285,11 +285,23 @@ export default function modesExtension(pi: ExtensionAPI): void {
 		return planDir;
 	}
 
-	function planFileName(todos: TodoItem[], now: Date): string {
-		const pad = (value: number) => String(value).padStart(2, "0");
-		const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-		const slug = slugifyPlanName(todos[0]?.text ?? "plan");
-		return `${stamp}-${slug}.md`;
+	function planTopicDir(root: string, title: string): string {
+		const terms = (value: string) => new Set(value.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2));
+		const titleTerms = terms(title);
+		let best: { path: string; score: number; depth: number } | undefined;
+		const visit = (dir: string, depth: number) => {
+			for (const entry of readdirSync(dir, { withFileTypes: true })) {
+				if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+				const path = join(dir, entry.name);
+				const score = [...terms(entry.name)].filter((word) => titleTerms.has(word)).length;
+				if (score && (!best || score > best.score || (score === best.score && depth + 1 > best.depth))) {
+					best = { path, score, depth: depth + 1 };
+				}
+				visit(path, depth + 1);
+			}
+		};
+		visit(root, 0);
+		return best?.path ?? join(root, slugifyPlanName(title));
 	}
 
 	/** Write or refresh the plan file. Returns its path when it was saved. */
@@ -307,7 +319,14 @@ export default function modesExtension(pi: ExtensionAPI): void {
 		if (!dir) return null;
 
 		const isNew = !planFile;
-		if (!planFile) planFile = join(dir, planFileName(todos, new Date()));
+		if (!planFile) {
+			const topicDir = planTopicDir(dir, todos[0]?.text ?? "Plan");
+			if (!ensurePlanDir(topicDir)) {
+				ctx.ui.notify(`Could not create plans directory ${topicDir}. Plan not saved.`, "warning");
+				return null;
+			}
+			planFile = join(topicDir, `${slugifyPlanName(todos[0]?.text ?? "plan")}.md`);
+		}
 
 		const content = renderPlanMarkdown({
 			title: todos[0]?.text ?? "Plan",

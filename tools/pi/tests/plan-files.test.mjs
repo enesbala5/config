@@ -125,10 +125,10 @@ test('plan mode creates misc/plans after confirmation and saves the plan', async
 	const { root, ctx, handlers } = await fixture(t, { answer: stayInPlanMode });
 	await handlers.agent_end[0]({ messages: [planMessage()] }, ctx);
 
-	const dir = join(root, 'misc', 'plans');
+	const dir = join(root, 'misc', 'plans', 'do-a-thing');
 	assert.equal(existsSync(dir), true);
 	const files = readdirSyncSafe(dir);
-	assert.equal(files.length, 1);
+	assert.deepEqual(files, ['do-a-thing.md']);
 	const content = readFileSync(join(dir, files[0]), 'utf8');
 	assert.match(content, /# Plan: Do a thing/);
 	assert.match(content, /1\. Do a thing/);
@@ -146,7 +146,7 @@ test('plan mode uses an existing misc/plans without asking to create it', async 
 	await handlers.agent_end[0]({ messages: [planMessage()] }, ctx);
 
 	assert.equal(askedToCreate, false);
-	assert.equal(readdirSyncSafe(join(root, 'misc', 'plans')).length, 1);
+	assert.deepEqual(readdirSyncSafe(join(root, 'misc', 'plans', 'do-a-thing')), ['do-a-thing.md']);
 });
 
 test('an AGENTS.md override wins, relative to the AGENTS.md file', async (t) => {
@@ -157,7 +157,7 @@ test('an AGENTS.md override wins, relative to the AGENTS.md file', async (t) => 
 	});
 	await handlers.agent_end[0]({ messages: [planMessage()] }, ctx);
 
-	assert.equal(readdirSyncSafe(join(root, 'docs', 'plans')).length, 1);
+	assert.deepEqual(readdirSyncSafe(join(root, 'docs', 'plans', 'do-a-thing')), ['do-a-thing.md']);
 	assert.equal(existsSync(join(root, 'misc', 'plans')), false);
 });
 
