@@ -1,14 +1,14 @@
 # Conversion guide
 
-Evidence for the global `conversion` module (to be created). Sources are
+Evidence for the global `conversion` module. Sources are
 verbatim archives of selected conversion skills; lessons are standalone ideas
 extracted from them. The module holds rules derived from these lessons, never
 copies of them.
 
 ## Status
 
-Initialised; sources archived; lesson extraction pending. Buckets were declared
-here and are created on demand as their first lesson lands.
+Source archives and extracted lessons are indexed below. Buckets are created
+on demand as their first lesson lands.
 
 ## Selected sources
 
@@ -18,9 +18,11 @@ here and are created on demand as their first lesson lands.
 | `emails` | `misc/skills/emails/` | Lifecycle email sequences, copy, templates | archived |
 | `onboarding` | `misc/skills/onboarding/` | Post-signup activation, first-run experience, time-to-value | archived |
 | `paywalls` | `misc/skills/paywalls/` | Upgrade screens, upsells, in-product monetisation | archived |
+| `popups` | `misc/skills/popups/` | Popup and overlay conversion | archived; lessons extracted |
 
-These four skills are the initial selection; add a source later by extending
-this table and archiving it under `misc/sources/`.
+The initial four sources use flat Markdown archives. The [popups archive](misc/sources/popups/)
+preserves the original file layout: `SKILL.md` is source evidence; `evals/evals.json`
+is the original test fixture, retained for provenance, not lesson evidence.
 
 ## Lesson conventions
 
@@ -39,7 +41,7 @@ this table and archiving it under `misc/sources/`.
 
 | Bucket | Holds | Feeds stage |
 | --- | --- | --- |
-| `page-conversion/` | Page and form audits, messaging, friction, CTA and layout fixes | `audit` |
+| `page-conversion/` | Page and form audits, messaging, friction, CTA and layout fixes, popup triggers and behavior | `audit`, `popups` |
 | `activation/` | Post-signup activation, first-run experience, empty states, aha moment | `audit` |
 | `monetization/` | Paywalls, upgrade prompts, trials, tier and commitment decisions | `audit` |
 | `lifecycle-email/` | Sequence design, email types, copy guidelines, cadence | `plan` |
@@ -55,7 +57,7 @@ router to these names.
 
 Routing from stages to lessons is owned by the consuming workspace, not by this
 guide. The `conversion` module's workspace will declare the stage/index that
-maps these buckets to its intents once it is initialised.
+maps these buckets to its intents.
 
 ## Consumers
 

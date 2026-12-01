@@ -1,6 +1,6 @@
 # Page Conversion
 
-Page and form audits, messaging, friction, CTA and layout fixes that feed the `audit` stage.
+Page and form audits, messaging, friction, CTA and layout fixes, and popup behavior.
 
 - [Diagnose the page before recommending](diagnose-before-recommending.md)
 - [Check product marketing context before auditing](check-marketing-context-first.md)
@@ -35,3 +35,6 @@ Page and form audits, messaging, friction, CTA and layout fixes that feed the `a
 - [Reduce form anxiety with trust and objection handling](trust-near-the-form.md)
 - [Optimise forms for mobile](mobile-form-optimization.md)
 - [Tailor required fields to the form type](tailor-fields-to-form-type.md)
+- [Match the popup trigger to visitor intent](match-popup-trigger-to-intent.md)
+- [Suppress repeat popup interruptions](suppress-repeat-popup-interruptions.md)
+- [Make popup dismissal accessible](make-popup-dismissal-accessible.md)

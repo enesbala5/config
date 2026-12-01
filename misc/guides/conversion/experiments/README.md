@@ -15,3 +15,4 @@ Hypotheses, test design, metrics and iteration that feed the `verify` stage.
 - [Test trial structure and expiration handling](test-trial-structure-and-expiration.md)
 - [Test frequency caps and dismiss behaviour](test-paywall-frequency-and-dismiss.md)
 - [Track the paywall funnel from impression to revenue and churn](track-paywall-funnel-metrics.md)
+- [Measure popup lift with guardrails](measure-popup-lift-with-guardrails.md)
