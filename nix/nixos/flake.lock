@@ -209,11 +209,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1793919552,
-        "narHash": "sha256-1+HC74N8Mfcik5XZSd8Z3hXCfyvrUFrigDczr2EhlgI=",
+        "lastModified": 1796112052,
+        "narHash": "sha256-j6CZ/byYAO6w5vBLX133uV5mJfYuWwfo2GSbgly4E4s=",
         "owner": "tomsch",
         "repo": "cursor-nix",
-        "rev": "557677aa64b2bf461814075b5fc82907b6a49e31",
+        "rev": "c4a663dc9f14a59be552b9124a3567c1e207b1fd",
         "type": "github"
       },
       "original": {
