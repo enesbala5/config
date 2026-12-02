@@ -7,18 +7,12 @@ PROFILE="${PROFILE:-hermes-agent}"
 IMAGE="${IMAGE:-images:ubuntu/24.04/cloud}"
 SECRETS_PATH="${SECRETS_PATH:-/run/agenix/hermes-agent-secrets}"
 USER_DATA_FILE="${USER_DATA_FILE:-/etc/incus-profiles/${PROFILE}/user-data}"
-# Hermes-only skills tree (tools/hermes-skills/<name>/SKILL.md), pushed to the
-# guest's shared skills dir (skills.external_dirs) alongside misc/skills.
-HERMES_SKILLS_PATH="${HERMES_SKILLS_PATH:-$(dirname "$0")/../hermes-skills}"
-# Zed agent skills tree (misc/skills/<name>/SKILL.md), pushed to the same
-# shared dir so every Hermes profile sees them via external_dirs.
-SKILLS_PATH="${SKILLS_PATH:-$(dirname "$0")/../../misc/skills}"
-# Guest path every profile already lists under skills.external_dirs. Profile-
-# local dirs (~/.hermes/skills or profiles/<name>/skills) are NOT the target —
-# those are per-profile and would hide pushed skills from other profiles.
-GUEST_SHARED_SKILLS="${GUEST_SHARED_SKILLS:-/root/.hermes/shared-skills}"
-# Shared helper that syncs a local tree into the guest (used for both trees).
-PUSH_FILES="${PUSH_FILES:-$(dirname "$0")/utils/push-files.sh}"
+# Hermes loads config skills from a cached clone worktree (external_dirs →
+# cache/repos/config-main/{misc/skills,tools/hermes-skills}), not from a
+# pushed shared-skills tree. push-skills refreshes that worktree from origin.
+CONFIG_CACHE_REPO="${CONFIG_CACHE_REPO:-/root/.hermes/cache/repos/enesbala5__config}"
+CONFIG_CACHE_WORKTREE="${CONFIG_CACHE_WORKTREE:-/root/.hermes/cache/repos/config-main}"
+CONFIG_CACHE_BRANCH="${CONFIG_CACHE_BRANCH:-main}"
 PROFILE_CPU="${PROFILE_CPU:-2}"
 PROFILE_MEMORY="${PROFILE_MEMORY:-4GiB}"
 # Keep in sync with hosts/home-server/default.nix (guestIps) and the
@@ -187,14 +181,33 @@ EOF
   incus exec "$VM_NAME" -- systemctl daemon-reload
 }
 
-# Sync the Hermes-only skills tree and the shared misc/skills tree into the
-# guest's shared skills dir (skills.external_dirs → GUEST_SHARED_SKILLS), so
-# every Hermes profile sees them. Both trees are pushed to the same destination;
-# each source is a directory of <name>/SKILL.md bundles.
+# Refresh the guest's cached config clone so external_dirs skills match GitHub.
+# Removals on CONFIG_CACHE_BRANCH disappear on reset --hard (git is the origin
+# store). Guest-local skills live under extra-skills / profile skills dirs and
+# are not touched here. OpenSEO extras keep their own .openseo-managed.json.
 ensure_skills() {
-  echo "==> Refreshing guest Hermes shared skills (${GUEST_SHARED_SKILLS})..."
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$HERMES_SKILLS_PATH" "$GUEST_SHARED_SKILLS"
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$SKILLS_PATH" "$GUEST_SHARED_SKILLS"
+  echo "==> Refreshing Hermes config skills cache (${CONFIG_CACHE_WORKTREE}@${CONFIG_CACHE_BRANCH})..."
+  if ! incus exec "$VM_NAME" -- test -d "$CONFIG_CACHE_WORKTREE"; then
+    echo "Error: ${CONFIG_CACHE_WORKTREE} missing in guest; Hermes external_dirs will not see config skills." >&2
+    exit 1
+  fi
+  incus exec "$VM_NAME" -- bash -lc "
+    set -euo pipefail
+    repo='${CONFIG_CACHE_REPO}'
+    wt='${CONFIG_CACHE_WORKTREE}'
+    branch='${CONFIG_CACHE_BRANCH}'
+    if [[ -d \"\$repo/.git\" || -f \"\$repo/.git\" ]]; then
+      git -C \"\$repo\" fetch --quiet origin \"\$branch\"
+    fi
+    git -C \"\$wt\" fetch --quiet origin \"\$branch\"
+    before=\$(git -C \"\$wt\" rev-parse --short HEAD)
+    git -C \"\$wt\" reset --quiet --hard \"origin/\$branch\"
+    after=\$(git -C \"\$wt\" rev-parse --short HEAD)
+    date +%s > \"\$repo/.hermes-last-fetch\" 2>/dev/null || true
+    echo \"config-main \${before} -> \${after}\"
+    echo -n 'misc/skills: '; find \"\$wt/misc/skills\" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l
+    echo -n 'hermes-skills: '; find \"\$wt/tools/hermes-skills\" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | wc -l
+  "
 }
 
 # Host Helium Playwright MCP + recording mount. Cloud-init only covers first boot.
