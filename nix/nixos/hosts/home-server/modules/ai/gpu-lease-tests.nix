@@ -10,6 +10,9 @@ let
         ;;
       stop)
         rm -f "$GPU_LEASE_ACTIVE_FILE"
+        if [ -n "''${GPU_LEASE_STOP_FIFO:-}" ]; then
+          read -r _ <"$GPU_LEASE_STOP_FIFO"
+        fi
         ;;
       start) ;;
       *)
@@ -59,11 +62,14 @@ pkgs.runCommand "gpu-lease-tests"
       diff -u "$expected" "$GPU_LEASE_LOG" || fail "systemctl log mismatch"
     }
 
-    # active → stop, run payload, start
+    # active → stop, run payload with a live watcher, start
     setup
     touch "$GPU_LEASE_ACTIVE_FILE"
     echo 100 > "$work/case/sys/card0/device/mem_info_vram_used"
-    gpu-lease -- ${pkgs.bash}/bin/bash -c 'echo payload >> "$GPU_LEASE_LOG"'
+    # bash's comm has no spaces; starttime is field 22.
+    watcher_start=$(cut -d ' ' -f 22 "/proc/$$/stat")
+    gpu-lease --watch-process "$$:$watcher_start" \
+      -- ${pkgs.bash}/bin/bash -c 'echo payload >> "$GPU_LEASE_LOG"'
     printf '%s\n' \
       "is-active --quiet llama-cpp.service" \
       "stop llama-cpp.service" \
@@ -121,6 +127,55 @@ pkgs.runCommand "gpu-lease-tests"
       "start llama-cpp.service" \
       > "$work/case/expected"
     assert_log "$work/case/expected"
+
+    # Cancel by killing only the user-side worker. Never signal the lease,
+    # modeling a privileged lease that the cancel command cannot signal.
+    for phase in systemctl-stop vram-wait; do
+      setup
+      touch "$GPU_LEASE_ACTIVE_FILE"
+      vram="$work/case/sys/card0/device/mem_info_vram_used"
+      if [[ "$phase" == systemctl-stop ]]; then
+        export GPU_LEASE_STOP_FIFO="$work/case/stop-fifo"
+        mkfifo "$GPU_LEASE_STOP_FIFO"
+        echo 100 >"$vram"
+      else
+        echo 2147483648 >"$vram"
+      fi
+
+      sleep 30 &
+      worker_pid=$!
+      # sleep's comm has no spaces; starttime is field 22.
+      worker_start=$(cut -d ' ' -f 22 "/proc/$worker_pid/stat")
+      GPU_LEASE_VRAM_WAIT=15 gpu-lease --watch-process "$worker_pid:$worker_start" \
+        -- ${pkgs.bash}/bin/bash -c 'echo payload >> "$GPU_LEASE_LOG"' &
+      lease_pid=$!
+      for ((i = 0; i < 100; i++)); do
+        [[ -f "$GPU_LEASE_ACTIVE_FILE" ]] || break
+        sleep 0.02
+      done
+      test ! -f "$GPU_LEASE_ACTIVE_FILE" || fail "$phase never stopped llama"
+      if [[ "$phase" == vram-wait ]]; then
+        # Give the lease time to reach its VRAM polling loop.
+        sleep 0.4
+        kill -0 "$lease_pid" || fail "lease did not wait for VRAM"
+      fi
+      kill "$worker_pid"
+      wait "$worker_pid" 2>/dev/null || true
+      if [[ "$phase" == systemctl-stop ]]; then
+        timeout 3 bash -c 'echo released >"$GPU_LEASE_STOP_FIFO"'
+        unset GPU_LEASE_STOP_FIFO
+      fi
+
+      status=0
+      wait "$lease_pid" || status=$?
+      test "$status" -eq 143 || fail "$phase expected canceled lease, got $status"
+      printf '%s\n' \
+        "is-active --quiet llama-cpp.service" \
+        "stop llama-cpp.service" \
+        "start llama-cpp.service" \
+        >"$work/case/expected"
+      assert_log "$work/case/expected"
+    done
 
     touch "$out"
   ''

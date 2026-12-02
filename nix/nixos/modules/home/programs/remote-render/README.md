@@ -36,6 +36,10 @@ when a composition needs another version. `remote.host` and `remote.remoteRoot`
 (defaults `home-server` and `render-jobs`) are configurable from the client
 module.
 
+When upgrading, rebuild `home-server` first, then `framework-13`. The
+client requires the matching worker protocol and reports an upgrade error if
+the server still has an older worker.
+
 ## Job layout
 
 ```
@@ -120,7 +124,10 @@ not been staged yet.
 `cancel JOB` (or `cancel --job JOB`) stops a running job. The host sends
 SIGTERM to the job's process group — `run.sh` was started with `setsid`, so
 Blender and Xvfb are in that group — and `gpu-lease`'s EXIT trap starts
-`llama-cpp.service` again. If anything is still alive after 15 seconds
+`llama-cpp.service` again. During privileged GPU startup, the lease checks
+that the worker is still alive before launching the payload. If cancel
+happens during `systemctl stop`, inference is restored once that stop returns.
+If anything is still alive after 15 seconds
 (`RENDER_WORKER_CANCEL_TIMEOUT` on the host), cancel escalates to SIGKILL and
 warns that inference may need `sudo systemctl start llama-cpp.service`.
 Canceling a finished or already canceled job does not change `status.json`.

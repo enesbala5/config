@@ -283,7 +283,7 @@ cmd_cancel() {
       [[ -d "/proc/$p" ]] || continue
       cmd=""
       if [[ -r "/proc/$p/cmdline" ]]; then
-        cmd=$(tr '\0' ' ' <"/proc/$p/cmdline") || true
+        cmd=$(tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline") || true
       fi
       if [[ "$cmd" == *gpu-lease* ]]; then
         continue
@@ -375,6 +375,7 @@ cmd_reset() {
 }
 
 case "${1:-}" in
+  --protocol-version) echo 1; exit ;;
   cancel) shift; cmd_cancel "$@"; exit ;;
   check) shift; cmd_check "$@"; exit ;;
   ensure) shift; cmd_ensure "$@"; exit ;;
@@ -517,7 +518,8 @@ if ((gpu)); then
   if ((no_lease)); then
     wrapped=(xvfb-run -a "${cmd[@]}")
   else
-    wrapped=(gpu-lease -- xvfb-run -a "${cmd[@]}")
+    worker_start=$(proc_starttime "$$") || die "cannot read worker start time"
+    wrapped=(gpu-lease --watch-process "$$:$worker_start" -- xvfb-run -a "${cmd[@]}")
   fi
 else
   wrapped=("${cmd[@]}")

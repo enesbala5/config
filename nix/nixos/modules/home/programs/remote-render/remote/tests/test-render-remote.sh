@@ -57,7 +57,8 @@ restore() {
 }
 trap restore EXIT
 trap 'exit 143' TERM
-shift # --
+[[ "${1:-}" == --watch-process && "${2:-}" =~ ^[0-9]+:[0-9]+$ && "${3:-}" == -- ]] || exit 64
+shift 3
 if [[ -n "${FAKE_LLAMA_STATE:-}" ]]; then
   printf 'stopped\n' >"$FAKE_LLAMA_STATE"
 fi
@@ -120,7 +121,10 @@ EOF
 {
   printf '#!%s\n' "$(command -v bash)"
   printf 'export PATH="%s:$PATH"\n' "$work/bin"
-  printf 'export RENDER_WORKER_POLL=0.1\n'
+  cat <<'EOF'
+export RENDER_WORKER_POLL=0.1
+if [[ "${FAKE_OLD_WORKER:-}" == 1 ]]; then exit 2; fi
+EOF
   cat "$worker"
 } >"$work/bin/render-worker"
 # The Nix sandbox has no /usr/bin/env.
@@ -480,6 +484,17 @@ fi
 check reset-secret test -f "$outsecret/file"
 check reset-not-link test ! -L "$outjob/out"
 check reset-dir test -d "$outjob/out"
+
+# 22. Older workers must not be diagnosed as SSH failures.
+export FAKE_OLD_WORKER=1
+for action in status watch cancel pull; do
+  run "$action-old-worker" 1 "$action" happy || true
+  expect "$action-old-worker" "missing or outdated"
+done
+run run-old-worker 1 run --job old-worker "$comp" -- true || true
+expect run-old-worker "nothing was uploaded"
+check no-old-job test ! -e "$FAKE_REMOTE_HOME/render-jobs/old-worker"
+unset FAKE_OLD_WORKER
 
 if ((fails)); then
   echo "$fails failure(s)"

@@ -88,7 +88,12 @@ valid_job() {
 fetch_state() {
   local raw
   raw=$("${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF'
+set -euo pipefail
 cd "$1" 2>/dev/null || { echo nojob; exit 0; }
+if [[ "$(render-worker --protocol-version 2>/dev/null)" != 1 ]]; then
+  echo upgrade-worker
+  exit 0
+fi
 # check rewrites a stale "running" status when the recorded process is gone
 # or was reused after a reboot (start time / boot id no longer match).
 render-worker check
@@ -99,6 +104,7 @@ echo ---
 cat outputs.json 2>/dev/null || true
 EOF
   ) || return 1
+  [[ "$raw" != upgrade-worker ]] || die "render-worker on $HOST is missing or outdated. Rebuild $HOST before using this client."
   [[ "$raw" != nojob* ]] || die "no job '$JOB' on $HOST under $ROOT"
   ALIVE=$(sed -n '/^alive=/{s///p;q}' <<<"$raw")
   EXIT_CODE=$(sed -n '/^exit=/{s///p;q}' <<<"$raw")
@@ -312,14 +318,13 @@ cmd_run() {
   local pre
   pre=$("${SSH[@]}" "$HOST" bash -s -- "$ROOT/$JOB" <<'EOF'
 set -e
-mkdir -p -- "$1"
-if command -v render-worker >/dev/null 2>&1; then echo worker=1; else echo worker=0; fi
-if command -v render-worker >/dev/null 2>&1; then
-  (cd -- "$1" && render-worker ensure)
-  (cd -- "$1" && render-worker check)
-else
-  echo alive=0
+if [[ "$(render-worker --protocol-version 2>/dev/null)" != 1 ]]; then
+  echo upgrade-worker
+  exit 0
 fi
+mkdir -p -- "$1"
+(cd -- "$1" && render-worker ensure)
+(cd -- "$1" && render-worker check)
 tools=""
 for t in make jq blender ffmpeg; do
   command -v "$t" >/dev/null 2>&1 && tools="$tools $t"
@@ -331,15 +336,14 @@ if command -v setsid >/dev/null 2>&1; then echo setsid=1; else echo setsid=0; fi
 find "$1/src" -type f -print -quit 2>/dev/null | sed 's/.*/srcfiles=1/'
 EOF
   ) || die "cannot reach $HOST over ssh"
-  local worker tools xvfb lease setsid_ok alive staged
-  worker=$(sed -n '/^worker=/{s///p;q}' <<<"$pre")
+  [[ "$pre" != upgrade-worker ]] || die "render-worker on $HOST is missing or outdated. Rebuild $HOST first; nothing was uploaded."
+  local tools xvfb lease setsid_ok alive staged
   tools=$(sed -n '/^tools:/{s///p;q}' <<<"$pre")
   xvfb=$(sed -n '/^xvfb=/{s///p;q}' <<<"$pre")
   lease=$(sed -n '/^lease=/{s///p;q}' <<<"$pre")
   setsid_ok=$(sed -n '/^setsid=/{s///p;q}' <<<"$pre")
   alive=$(sed -n '/^alive=/{s///p;q}' <<<"$pre")
   staged=$(sed -n '/^srcfiles=/{s///p;q}' <<<"$pre")
-  [[ "$worker" == 1 ]] || die "render-worker on $HOST is missing. Rebuild $HOST from this config first; nothing was uploaded."
   [[ " $tools " == *" jq "* ]] || die "jq is missing on $HOST; nothing was uploaded."
   [[ "$setsid_ok" == 1 ]] || die "setsid is missing on $HOST; nothing was uploaded."
   for file in make blender ffmpeg; do
@@ -509,9 +513,14 @@ cmd_cancel() {
 set -euo pipefail
 if [[ ! -d "$1" ]]; then echo nojob; exit 0; fi
 cd -- "$1"
+if [[ "$(render-worker --protocol-version 2>/dev/null)" != 1 ]]; then
+  echo upgrade-worker
+  exit 0
+fi
 render-worker cancel
 EOF
   ) || die "cannot reach $HOST over ssh"
+  [[ "$raw" != upgrade-worker ]] || die "render-worker on $HOST is missing or outdated. Rebuild $HOST before using this client."
   [[ "$raw" != nojob* ]] || die "no job '$JOB' on $HOST under $ROOT"
   printf '%s\n' "$raw"
 }
