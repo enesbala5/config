@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f3ed">
+<title>One prompt, three copies</title>
+<style>
+:root{color-scheme:light;--paper:#f5f3ed;--ink:#18232e;--muted:#4d5865;--rule:#cbc8be;--blue:#163de0;--pale:#e6ebff;--white:#fffdf8;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main,header,footer{width:min(1120px,calc(100% - 40px));margin:auto}header{display:flex;justify-content:space-between;align-items:center;padding:19px 0;border-bottom:1px solid var(--rule)}.eyebrow,.tag,.type,.index,footer{font:700 .74rem/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}.logo{display:inline-grid;place-items:center;background:var(--blue);color:white;width:29px;height:29px;margin-right:9px;border-radius:5px;font:700 17px var(--mono)}.tag{border:1px solid var(--rule);padding:4px 9px;border-radius:99px;color:var(--muted)}.hero{padding:55px 0 38px;display:grid;grid-template-columns:1fr 300px;gap:40px;align-items:end}.eyebrow{color:var(--blue);margin:0 0 12px}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:.99;letter-spacing:-.05em}h1{font-size:clamp(3.2rem,8vw,7.2rem)}h1 em{color:var(--blue);font-weight:normal}.intro{border-left:2px solid var(--blue);padding-left:17px;color:var(--muted);font-size:1.02rem}.intro strong{color:var(--ink)}.lab{background:var(--white);border:1px solid var(--rule);border-radius:12px;overflow:hidden}.lab-head{padding:22px 25px;display:flex;justify-content:space-between;gap:12px;align-items:end}.lab-head h2,.below h2{font-size:clamp(2rem,4.1vw,3.15rem)}.reset{background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;font:inherit;padding:6px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--rule)}.card{padding:20px 24px;min-width:0}.card+.card{border-left:1px solid var(--rule)}.card h3{font-size:1.1rem;margin:8px 0 4px}.card p{color:var(--muted);font-size:.9rem}.type{display:flex;justify-content:space-between;gap:6px;color:var(--muted)}.index{color:var(--blue)}.path{font: .76rem/1.45 var(--mono);overflow-wrap:anywhere;display:block;margin-top:7px;min-height:2.4em}.state{display:inline-block;background:#eeeae1;margin-top:12px;border-radius:4px;padding:3px 7px;font:700 .76rem/1.45 var(--mono)}.state.current{background:var(--pale);color:#1d36a5}.actions{display:flex;flex-wrap:wrap;gap:8px;padding:18px 24px 0}.actions button{border:1px solid var(--rule);padding:9px 13px;border-radius:5px;background:var(--white);color:var(--ink);font:650 .86rem system-ui;cursor:pointer}.actions button:first-child{background:var(--blue);border-color:var(--blue);color:white}.actions button:hover{border-color:var(--blue)}button:focus-visible{outline:3px solid #1e41eb;outline-offset:3px}.status{color:var(--muted);padding:13px 24px 19px;font-size:.9rem;min-height:3.8em}.below{padding:43px 0;border-bottom:1px solid var(--rule)}.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:20px}.note{border-top:2px solid var(--blue);padding-top:12px}.note h3{margin-bottom:3px}.note p,.flow p{color:var(--muted)}.flow{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.flow li{border-top:1px solid var(--rule);padding-top:13px}.flow h3{margin:4px 0}code{font-family:var(--mono);font-size:.85em;overflow-wrap:anywhere}footer{color:var(--muted);padding:19px 0 33px}@media(max-width:760px){.hero{grid-template-columns:1fr;gap:20px;padding:35px 0 28px}.cards,.flow{grid-template-columns:1fr}.card+.card{border-left:0;border-top:1px solid var(--rule)}.card{padding:14px 19px}.path{min-height:0}.actions,.status,.lab-head{padding-left:19px;padding-right:19px}.section-grid{grid-template-columns:1fr;gap:18px}}
+.workspace{background:var(--white);border:1px solid var(--rule);border-radius:12px;overflow:hidden}.workspace-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--rule)}.file-tree,.receipt{padding:22px 25px}.receipt{border-left:1px solid var(--rule);background:#edeffc}.workspace h3{font-size:1.13rem}.tree{list-style:none;margin:14px 0 0;padding:0}.tree li{margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--rule)}.tree li:last-child{margin:0;padding:0;border:0}.tree code,.changes code{display:block;margin-top:3px;color:var(--ink)}.tree .sub{padding-left:13px}.tree .state{margin:4px 0 0}.receipt p:not(.eyebrow){color:var(--muted);margin-top:7px;font-size:.92rem}.changes{list-style:none;padding:0;margin:12px 0 0}.changes li{padding:9px 0;border-top:1px solid #bfc8ed;font-size:.85rem}.changes code{font-size:.92em}.operation{font:700 .73rem var(--mono);text-transform:uppercase;color:#1d36a5;letter-spacing:.04em}.workspace .actions{padding:16px 25px;align-items:stretch;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.workspace .actions button{text-align:left}.actions button small{display:block;font:500 .74rem/1.4 system-ui;margin-top:3px}.actions button:disabled{opacity:.5;cursor:default;border-color:var(--rule)}.outcome{border-top:1px solid var(--rule);padding:0 25px 11px}.outcome summary{padding:12px 0;cursor:pointer;color:var(--blue);font-size:.88rem}.outcome p{margin-bottom:6px;font-size:.88rem;color:var(--muted)}@media(max-width:760px){.workspace .actions{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 19px}.workspace-body{grid-template-columns:1fr}.receipt{border-left:0;border-top:1px solid var(--rule)}.file-tree,.receipt{padding:15px 19px}.outcome{padding-inline:19px}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow" style="margin:0"><span class="logo" aria-hidden="true">&gt;_</span> Prompt library</div><span class="tag">Proposed · not installed</span></header>
+<main>
+<section class="hero" aria-labelledby="title">
+<div><p class="eyebrow">The Nix + agenix plan, explained</p><h1 id="title">One prompt,<br><em>three copies.</em></h1></div>
+<p class="intro"><strong>Edit once. Use it in more than one harness.</strong> GitHub keeps an encrypted backup; Pi and OpenCode get readable local copies. Those are separate jobs, so saving, backing up, and applying are separate actions.</p>
+</section>
+<section class="workspace" aria-labelledby="sim-title">
+<div class="lab-head"><div><p class="eyebrow">Interactive demo · proposed paths · no real files touched</p><h2 id="sim-title">Follow the files</h2></div><button type="button" class="reset" id="reset">Reset</button></div>
+<div class="actions" aria-label="Simulation controls">
+<button id="save" type="button"><span id="save-label">1. Add a prompt</span><small id="save-hint">Create and save “review-diff”</small></button>
+<button id="apply" type="button" disabled>Apply to harnesses<small>Home Manager switch → reload</small></button>
+<button id="push" type="button" disabled>Back up to GitHub<small>Commit + push ciphertext</small></button>
+<button id="restore" type="button">Check a restore<small>What can a new machine recover?</small></button>
+</div>
+<div class="workspace-body">
+<div class="file-tree"><p class="eyebrow">File explorer</p><h3>Where is <code>review-diff</code> now?</h3>
+<ul class="tree">
+<li><strong>Local checkout · encrypted</strong><code>~/config/tools/prompts/private/prompts.json.age</code><span class="state" id="local">No entry</span></li>
+<li><strong>GitHub · encrypted</strong><code>enesbala5/config → tools/prompts/private/prompts.json.age</code><span class="state" id="remote">No entry</span></li>
+<li><strong>Installed · readable by you</strong><div class="sub"><code>~/.pi/agent/private-prompts/review-diff.md</code><code>~/.config/opencode/commands/review-diff.md</code><span class="state" id="installed">Files not present</span></div></li>
+</ul></div>
+<div class="receipt" aria-live="polite" aria-atomic="true"><p class="eyebrow">Action receipt</p><h3 id="event">Ready to add a prompt</h3><p id="status">This example starts with an existing encrypted library. Click “Add a prompt” to see which files change.</p><ul class="changes" id="changes" hidden></ul><p id="next"></p></div>
+</div>
+<details class="outcome"><summary>What would I type?</summary><p><code>prompt-library edit review-diff</code> → save the Markdown and close the editor. To install it, run your usual Nix/Home Manager switch and reload the harness. To back it up, commit the updated <code>.age</code> file and push.</p><p>To remove it, run <code>prompt-library remove review-diff</code>, then apply and push again. These commands are proposed, not installed.</p></details>
+<noscript><p class="status">With JavaScript off: adding changes only the encrypted checkout file; applying creates the harness files; pushing updates the encrypted backup.</p></noscript>
+</section>
+<section class="below" aria-labelledby="decrypt-title"><p class="eyebrow">Where plaintext exists</p><h2 id="decrypt-title">When does it decrypt?</h2><ol class="flow">
+<li><span class="index">01 / EDIT</span><h3>Open in your editor</h3><p>Agenix decrypts locally for editing. You edit one temporary Markdown file; on save the tool re-encrypts the library. Editor recovery files may also contain plaintext.</p></li>
+<li><span class="index">02 / BUILD</span><h3>Keep it encrypted</h3><p>Nix sees the <code>.age</code> file, not the prompts inside. Neither the decrypted JSON nor the generated prompts goes into the Nix store.</p></li>
+<li><span class="index">03 / ACTIVATE</span><h3>Install local copies</h3><p>After the build, agenix decrypts on your machine. Home Manager generates each harness’s native input. Reload or restart the harness to pick it up.</p></li>
+</ol></section>
+<section class="below" aria-labelledby="trade-title"><p class="eyebrow">The trade-off</p><h2 id="trade-title">Is this worth it?</h2><div class="section-grid">
+<div class="note"><h3>Yes, if the library is private and shared.</h3><p>You maintain one source instead of copying snippets across harnesses. The GitHub backup is encrypted; restoring on another machine requires both the pushed file and an authorized decryption key.</p></div>
+<div class="note"><h3>Probably not, if you only use one editor.</h3><p>Plain Markdown in Git is simpler for non-private prompts. The encrypted setup adds a key to recover, a commit + push for backup, and a switch to install changes. It does not hide prompts from your harness, its session history, or its model provider.</p></div>
+</div></section>
+</main>
+<footer>Design explainer · No real prompts, keys, or backend</footer>
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const libraryPath = 'tools/prompts/private/prompts.json.age';
+  const path = {
+    local: '~/config/' + libraryPath,
+    remote: 'GitHub: enesbala5/config/' + libraryPath,
+    scratch: '$XDG_RUNTIME_DIR/prompt-library.ABC123/review-diff.md',
+    decrypted: '$XDG_RUNTIME_DIR/agenix/prompt-library.json',
+    pi: '~/.pi/agent/private-prompts/review-diff.md',
+    opencode: '~/.config/opencode/commands/review-diff.md',
+  };
+  const empty = {rev: 0, hasPrompt: false};
+  let local, remote, installed;
+  const set = (id, label, highlight) => {
+    get(id).textContent = label;
+    get(id).classList.toggle('current', highlight);
+  };
+  const receipt = (title, message, rows = []) => {
+    const needApply = installed.rev !== local.rev;
+    const needPush = remote.rev !== local.rev;
+    get('save-label').textContent = local.hasPrompt ? 'Remove this prompt' : '1. Add a prompt';
+    get('save-hint').textContent = local.hasPrompt ? 'Delete the “review-diff” entry' : 'Create and save “review-diff”';
+    get('apply').disabled = !needApply;
+    get('push').disabled = !needPush;
+    set('local', local.hasPrompt ? `Entry saved · v${local.rev}` : 'No entry', local.hasPrompt);
+    set('remote', (remote.hasPrompt ? `Entry backed up · v${remote.rev}` : 'No entry') + (needPush ? ' · backup behind' : ''), remote.hasPrompt && !needPush);
+    set('installed', (installed.hasPrompt ? `Both files present · v${installed.rev}` : 'Files not present') + (needApply ? ' · apply pending' : ''), installed.hasPrompt && !needApply);
+    get('event').textContent = title;
+    get('status').textContent = message;
+    const list = get('changes');
+    list.replaceChildren(...rows.map(([action, file, detail]) => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.className = 'operation';
+      label.textContent = action;
+      const location = document.createElement('code');
+      location.textContent = file;
+      li.append(label, location, detail);
+      return li;
+    }));
+    list.hidden = !rows.length;
+    get('next').textContent = needApply && needPush ? 'Next: apply to update the harnesses, or back up to GitHub. You can do these in either order.' : needApply ? 'Next: apply to update the harnesses.' : needPush ? 'Next: back up to GitHub to make this change recoverable.' : '';
+  };
+  get('save').onclick = () => {
+    const adding = !local.hasPrompt;
+    local = {rev: local.rev + 1, hasPrompt: adding};
+    const changes = [['Updated', path.local, adding ? 'Added the review-diff entry inside the encrypted library.' : 'Removed the review-diff entry from the encrypted library.']];
+    if (adding) changes.unshift(['Created, then cleaned up', path.scratch, 'Temporary Markdown opened in your editor. Example body: “Review the staged diff for regressions.”']);
+    receipt(adding ? 'Prompt saved to the checkout' : 'Prompt removed from the checkout', 'No new tracked Markdown file. Nothing changed on GitHub or in the harnesses yet.', changes);
+  };
+  get('apply').onclick = () => {
+    const action = local.hasPrompt ? (installed.hasPrompt ? 'Updated' : 'Created') : (installed.hasPrompt ? 'Removed' : 'Still absent');
+    installed = local;
+    receipt('Home Manager applied the change', 'Agenix decrypts during activation, not during the Nix build. Reload Pi or restart OpenCode. Nothing was pushed.', [
+      ['Decrypted locally', path.decrypted, 'User-only JSON; never put in Git or the Nix store.'],
+      [action, path.pi, installed.hasPrompt ? 'Pi can load /review-diff.' : 'Pi no longer has this template after reload.'],
+      [action, path.opencode, installed.hasPrompt ? 'OpenCode can load /review-diff.' : 'OpenCode no longer has this command after restart.'],
+    ]);
+  };
+  get('push').onclick = () => {
+    remote = local;
+    receipt('GitHub backup updated', 'Git received the changed ciphertext. No plaintext was uploaded, and no local harness file changed.', [['Committed + pushed', path.remote, remote.hasPrompt ? 'The latest backup includes review-diff.' : 'The latest backup no longer includes review-diff. Older encrypted commits may still have it.']]);
+  };
+  get('restore').onclick = () => {
+    receipt('What a new machine gets', remote.hasPrompt ? 'The current GitHub backup contains review-diff. Pull it, provide an authorized key, then apply Home Manager.' : 'The current GitHub backup does not contain review-diff. Applying that copy won’t install this prompt.', [['Read on pull', path.remote, remote.rev !== local.rev ? 'Your checkout has an unpushed change.' : 'Your checkout matches the backup.']]);
+  };
+  get('reset').onclick = () => {
+    local = remote = installed = empty;
+    receipt('Ready to add a prompt', 'This example starts with an existing encrypted library. Click “Add a prompt” to see which files change.');
+  };
+  get('reset').click();
+})();
+</script>
+</body>
+</html>
