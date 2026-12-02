@@ -80,7 +80,7 @@ Run its regression tests with `node --test tools/herdr/desktop/tests/picker.test
 
 ### Desktop project icons
 
-The T3 Worktrees Spaces sidebar matches the repository directory basename (or
+The T3 Worktrees Spaces and Inbox sidebars match the repository directory basename (or
 the space's current folder basename when Git metadata is unavailable), not the
 space label or hostname. Edit `desktop/project-icons/map.json` to add a match.
 The Desktop client uses its own artwork for local and remote spaces, including
