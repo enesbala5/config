@@ -74,6 +74,7 @@ in
   "merre-database-backup-env.age" = rootConfig;
   "coverlttr-database-backup-env.age" = rootConfig;
   "audiobookshelf-database-backup-env.age" = rootConfig;
+  "karakeep-backup-env.age" = rootConfig;
   "uptime-kuma-database-backup-env.age" = rootConfig;
   "twenty-crm-backup-env.age" = rootConfig;
   "dbflux-backup-env.age" = rootConfig;
