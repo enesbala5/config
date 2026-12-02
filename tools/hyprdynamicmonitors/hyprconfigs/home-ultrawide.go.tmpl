@@ -26,7 +26,7 @@ hl.window_rule({ match = { class = "(obsidian)$" }, opacity = "1 override 0.90 o
 
 hl.config({
 	general = {
-		gaps_out = { top = 5, right = 660, bottom = 120, left = 660 },
+		gaps_out = { top = 0, right = 700, bottom = 180, left = 700 },
 	},
 })
 
@@ -39,6 +39,7 @@ hl.window_rule({
 	move = { "(monitor_w - 640)", "8" },
 	animation = "slide right",
 })
+
 hl.window_rule({
 	match = { title = "(DevTools)" },
 	float = true,
@@ -47,6 +48,7 @@ hl.window_rule({
 	move = { "(monitor_w - 640)", "8" },
 	animation = "slide right",
 })
+	
 {{ end }}
 
 {{- $laptop := index .MonitorsByTag "laptop" -}}
