@@ -58,9 +58,10 @@ if ((look)) && [[ -n "$start$end" ]]; then
   die "--start/--end are for a frame range, not --look"
 fi
 
-tmp=""
+tmp="" range_tmp=""
 cleanup() {
   [[ -z "$tmp" ]] || rm -f "$tmp"
+  [[ -z "$range_tmp" ]] || rmdir -- "$range_tmp"
 }
 trap cleanup EXIT
 
@@ -106,10 +107,12 @@ if ((look)); then
   cmd=(make -C src look OUT=../out RECORDING="$remote_recording")
   [[ -z "$at" ]] || cmd+=("AT=$at")
 elif ((range)); then
-  # Re-bake only the requested frames into an existing out/frames; no encode.
-  pull='out/frames/*.png'
-  progress="out/frames/*.png:$((last - first + 1))"
-  cmd=(make -C src frames OUT=../out RECORDING="$remote_recording" "START=$first" "END=$last")
+  # Each invocation has its own progress path, even before the payload starts.
+  range_tmp=$(mktemp -d)
+  stage="out/rebake/${range_tmp##*/}"
+  pull="$stage/frames/*.png"
+  progress="$pull:$((last - first + 1))"
+  cmd=(make -C src frames "OUT=../$stage" RECORDING="$remote_recording" "START=$first" "END=$last")
 else
   pull=out/macbook.mp4
   progress="out/frames/*.png:$frames_total"
@@ -119,6 +122,19 @@ fi
 if [[ -n "$config" ]]; then
   uploads+=("$config")
   cmd+=("CONFIG=../in/$(basename -- "$config")")
+fi
+
+if ((range)); then
+  # shellcheck disable=SC2016 # expands on the server
+  cmd=(bash -euc '
+    stage=$1
+    shift
+    rm -rf -- out/rebake
+    mkdir -p -- "$stage"
+    "$@"
+    mkdir -p -- out/frames
+    cp -- "$stage"/frames/*.png out/frames/
+  ' render-macbook-range "$stage" "${cmd[@]}")
 fi
 
 args=(run --pull "$pull")

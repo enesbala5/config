@@ -9,6 +9,7 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 client="$here/../render-remote.sh"
 worker="$here/../../server/render-worker.sh"
+macbook=${RENDER_MACBOOK_SCRIPT:-"$here/../../../../../../../../scripts/utilities/render-macbook"}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -84,12 +85,14 @@ EOF
 cat >"$work/bin/make" <<'EOF'
 #!/usr/bin/env bash
 # Just enough of make -C to produce the files the render contract expects.
-target="" out=""
+target="" out="" first=1 last=${FAKE_FRAMES:-4}
 while (($#)); do
   case "$1" in
     -C) shift; cd "$1" ;;
-    look | render) target=$1 ;;
+    look | render | frames) target=$1 ;;
     OUT=*) out=${1#OUT=} ;;
+    START=*) first=${1#START=} ;;
+    END=*) last=${1#END=} ;;
   esac
   shift
 done
@@ -105,8 +108,8 @@ if [[ "$target" == look ]]; then
   printf 'still\n' >"$out/still.png"
   exit 0
 fi
-n=${FAKE_FRAMES:-4}
-for ((i = 1; i <= n; i++)); do
+for ((i = first; i <= last; i++)); do
+  [[ "${FAKE_SKIP_FRAME:-}" != "$i" ]] || continue
   printf 'frame\n' >"$out/frames/$(printf '%04d' "$i").png"
   if [[ -n "${FAKE_FAIL:-}" && "$i" -ge "$FAKE_FAIL" ]]; then
     echo "fake make exploded at frame $i" >&2
@@ -114,8 +117,16 @@ for ((i = 1; i <= n; i++)); do
   fi
   sleep "${FAKE_FRAME_SLEEP:-0}"
 done
-printf 'mp4\n' >"$out/macbook.mp4"
+if [[ "$target" != frames ]]; then
+  printf 'mp4\n' >"$out/macbook.mp4"
+fi
 EOF
+
+{
+  echo '#!/usr/bin/env bash'
+  echo 'set -euo pipefail'
+  cat "$client"
+} >"$work/bin/render-remote"
 
 # The real worker, with a short poll and the fake tools on PATH.
 {
@@ -495,6 +506,31 @@ run run-old-worker 1 run --job old-worker "$comp" -- true || true
 expect run-old-worker "nothing was uploaded"
 check no-old-job test ! -e "$FAKE_REMOTE_HOME/render-jobs/old-worker"
 unset FAKE_OLD_WORKER
+
+# 23. Range bakes don't count or pull preserved frames, even in the range.
+export MACBOOK_DIR="$comp"
+range_job="$FAKE_REMOTE_HOME/render-jobs/range-check"
+mkdir -p "$range_job/out/frames" "$range_job/out/rebake/old/frames"
+for frame in 0001 0002 0003 0004; do
+  echo stale >"$range_job/out/frames/$frame.png"
+  echo stale >"$range_job/out/rebake/old/frames/$frame.png"
+done
+range_args=(--job range-check --start 2 --end 3)
+range_code=0
+FAKE_SKIP_FRAME=3 bash "$macbook" "${range_args[@]}" --out "$work/range-short" "$rec" \
+  >"$work/out.txt" 2>&1 || range_code=$?
+check range-short-exit test "$range_code" = 1
+expect range-short "progress only 1/2"
+check range-short-no-stale test ! -e "$work/range-short/0003.png"
+range_code=0
+bash "$macbook" "${range_args[@]}" --out "$work/range-full" "$rec" \
+  >"$work/out.txt" 2>&1 || range_code=$?
+check range-full-exit test "$range_code" = 0
+expect range-full "2/2 (100%)"
+check range-preserved test "$(cat "$range_job/out/frames/0001.png")" = stale
+check range-merged test "$(cat "$range_job/out/frames/0003.png")" = frame
+check range-pulled test -f "$work/range-full/0003.png"
+check range-no-unrelated test ! -e "$work/range-full/0001.png"
 
 if ((fails)); then
   echo "$fails failure(s)"

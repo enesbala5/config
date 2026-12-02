@@ -164,8 +164,10 @@ Blender 5.1.1 segfaults under `xvfb-run` on this scene, and `--gpu` would also
 stop `llama-cpp.service`. `--gpu` remains as an explicit opt-in with a warning.
 
 `--start`/`--end` call the composition's `make frames` target and pull back the
-re-baked frames. That path passes `--keep-out`, so the host's existing
-`out/frames` is kept. `make render` itself starts with `rm -rf out/frames`, and
+re-baked frames. That path passes `--keep-out` and renders into a fresh
+staging directory, so only new frames count toward progress or are pulled.
+Those frames are also copied into the host's existing `out/frames`.
+`make render` itself starts with `rm -rf out/frames`, and
 a full rerun also clears the host `out/` first, so a failed full render
 restarts the frame loop. Keep the staged job id and use `--no-sync` for
 repeated shots to avoid uploading the ~53 MB of room assets each time.

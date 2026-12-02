@@ -15,6 +15,7 @@ pkgs.runCommand "render-remote-tests"
     ];
   }
   ''
+    export RENDER_MACBOOK_SCRIPT=${../../../../../../../../scripts/utilities/render-macbook}
     bash ${source}/remote/tests/test-render-remote.sh
     touch "$out"
   ''
