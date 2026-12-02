@@ -285,9 +285,9 @@ Extract "content atoms" — self-contained moments from any long-form content th
 
 ## Delivery via Zernio
 
-Run `zernio-mcp routes [platform]` to see configured workspaces and platforms (no API call). If the request clearly names the workspace, skip this step. Match brand/personal identity to the request; ask if ambiguous. Use `zernio-mcp call WORKSPACE TOOL 'JSON'` on demand. If the operation is unknown, call `search_tools` with a query; use the returned schema with Zernio's `call_tool`. No persistent MCP connection or raw REST fallback.
-
-Confirm immediate publishing unless covered by an approved routine. Connecting a new network requires explicit owner approval. For Coverlttr brand posts and replies, read `misc/social/rules/delivery.md` in the Coverlttr checkout. Do not apply those rules to personal accounts. Setup and examples: `<config>/misc/modules/marketing/providers/zernio/README.md`.
+For a request to draft in Zernio, schedule, or publish a social post or reply,
+use the `deliver` intent at
+`<config>/misc/modules/social/intents/deliver/README.md`.
 
 ## Scheduling Best Practices
 

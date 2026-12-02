@@ -20,10 +20,17 @@ not own: plain Markdown usable by any agent with filesystem and shell access.
 The current worker is `search-posts` (popular posts and media-type filtering).
 The global `social` skill stays the router; a worker never relaxes its gates.
 
-## Layers in use
+## Delivery
 
-No intents, providers, rules or pipeline yet. Add one only when a real need
-appears with `manage-module / extend`; do not scaffold them in advance.
+- [Deliver via Zernio](intents/deliver/README.md) — routing, workspace batching,
+  verification, and reporting.
+- [Approval gates](AGENTS.md) — checks before writes and owner approvals.
+- [Personal-account rules](rules/personal-accounts.md) — separate from project
+  brand rules. Coverlttr brand and cadence rules live in its checkout at
+  `misc/social/rules/delivery.md`.
+
+Zernio provider setup stays under
+`<config>/misc/modules/marketing/providers/zernio/README.md`.
 
 ## Findings
 

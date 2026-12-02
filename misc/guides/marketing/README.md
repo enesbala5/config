@@ -29,7 +29,7 @@ Buckets were created on demand as their first lesson landed.
 
 Deliberately out of scope: `free-tools`, `onboarding`, `cro`, the OpenSEO set,
 and content-production skills (`ad-creative`, `emails`, `social`,
-`paywalls`, `react-email`, `voice`, `zernio-social-posting`). For popup conversion
+`paywalls`, `react-email`, `voice`). For popup conversion
 strategy, explicitly invoke `conversion` → `popups`. Content execution belongs
 to the `copy` module (explicitly invoke `copy` → `outreach` for B2B cold email);
 visual execution belongs to the `design` module. Add a source later by extending
