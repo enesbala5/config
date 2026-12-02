@@ -26,9 +26,15 @@ CANVAS_PORT="${CANVAS_PORT:-3000}"
 RULES_PATH="${RULES_PATH:-$(dirname "$0")/../../misc/rules}"
 # Zed/Cursor agent skills tree (misc/skills/<name>/SKILL.md), pushed to the
 # guest's OpenHands user-scope skills dir so every conversation has them.
+# Override with SKILLS_PATH, or set SKILLS_GIT_REF=origin/main to archive that
+# ref from CONFIG_REPO instead of the working tree (useful when local is behind).
 SKILLS_PATH="${SKILLS_PATH:-$(dirname "$0")/../../misc/skills}"
+CONFIG_REPO="${CONFIG_REPO:-$(dirname "$0")/../..}"
+SKILLS_GIT_REF="${SKILLS_GIT_REF:-}"
 # Shared helper that syncs a local tree into the guest.
 PUSH_FILES="${PUSH_FILES:-$(dirname "$0")/utils/push-files.sh}"
+# Push + prune config-managed skill dirs using a guest .config-origin store.
+SYNC_MANAGED_SKILLS="${SYNC_MANAGED_SKILLS:-$(dirname "$0")/utils/sync-managed-skills.sh}"
 # Rule basenames not to push (space-separated). Empty by default.
 EXCLUDED_RULES="${EXCLUDED_RULES-}"
 
@@ -171,9 +177,22 @@ ensure_helium_browser() {
 
 # Sync every skill bundle from SKILLS_PATH (<name>/SKILL.md plus its supporting
 # files) into the guest's OpenHands user-scope skills dir (/root/.agents/skills).
+# Prunes skill dirs previously pushed (see .config-origin) but removed from the
+# config tree. Loose rule *.md files and guest-local skill dirs are kept.
+# Guest-local skills: leave them unlisted in .config-origin, or add their names
+# to /root/.agents/skills/.config-origin-keep.
 ensure_skills() {
-  echo "==> Refreshing guest OpenHands skills (/root/.agents/skills)..."
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$SKILLS_PATH" /root/.agents/skills
+  local src="$SKILLS_PATH" tmp=""
+  if [[ -n "$SKILLS_GIT_REF" ]]; then
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' RETURN
+    echo "==> Archiving ${SKILLS_GIT_REF}:misc/skills from ${CONFIG_REPO}..."
+    git -C "$CONFIG_REPO" archive "$SKILLS_GIT_REF" misc/skills | tar -C "$tmp" -xf -
+    src="${tmp}/misc/skills"
+  fi
+  echo "==> Refreshing guest OpenHands skills (/root/.agents/skills) from ${src}..."
+  VM_NAME="$VM_NAME" PUSH_FILES="$PUSH_FILES" bash "$SYNC_MANAGED_SKILLS" \
+    /root/.agents/skills "$src"
 }
 
 # Refresh the OpenHands REST client from the repo. It is also embedded in the
