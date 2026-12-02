@@ -72,6 +72,11 @@ in
       source = config.lib.file.mkOutOfStoreSymlink "${data.configDirectory}/tools/herdr/desktop/keys.json";
     };
 
+    # Project artwork is resolved by the viewing client, even for remote spaces.
+    home.file.".config/herdr-app/project-icons" = {
+      source = config.lib.file.mkOutOfStoreSymlink "${data.configDirectory}/tools/herdr/desktop/project-icons";
+    };
+
     # Stylix-derived themes (circus / google-light base16 palettes). Additive
     # only: settings.json, shared.json, layouts/ and mods/ are left untouched;
     # pick the pair once in Herdr's appearance settings and it follows the

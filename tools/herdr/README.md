@@ -11,6 +11,7 @@ tools/herdr/
 ├── config.toml                     # ~/.config/herdr/config.toml (symlinked)
 ├── desktop/
 │   ├── keys.json                   # ~/.config/herdr-app/keys.json (symlinked)
+│   ├── project-icons/              # directory-to-icon map and artwork (symlinked)
 │   └── mods/                          # desktop mod overrides; launcher re-copies each after start
 │       ├── toast/                     # notify() toast content (host owns chrome)
 │       ├── agents-list/               # agents list: two-row title / workspace·worktree
@@ -76,6 +77,14 @@ session titles as well as spaces, tab names and programs. The Agents pane
 publishes its state timestamps in shared `agents.changed`, so both views show
 the same elapsed time. The picker still selects tabs and shows sub-agent counts.
 Run its regression tests with `node --test tools/herdr/desktop/tests/picker.test.mjs`.
+
+### Desktop project icons
+
+The T3 Worktrees Spaces sidebar matches the repository directory basename (or
+the space's current folder basename when Git metadata is unavailable), not the
+space label or hostname. Edit `desktop/project-icons/map.json` to add a match.
+The Desktop client uses its own artwork for local and remote spaces, including
+`home-server`; the headless core and separate Herdr TUI do not render it.
 
 ### Desktop worktree visibility
 
