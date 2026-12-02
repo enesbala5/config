@@ -28,7 +28,7 @@ Buckets were created on demand as their first lesson landed.
 | `the-new-era-of-social-media-marketing` | User-supplied talk transcript | Social strategy, creator distribution, creative testing | archived; extraction pending |
 
 Deliberately out of scope: `free-tools`, `onboarding`, `cro`, the OpenSEO set,
-and content-production skills (`ad-creative`, `emails`, `social`,
+and content-production skills (`emails`, `social`,
 `paywalls`, `react-email`, `voice`). For popup conversion
 strategy, explicitly invoke `conversion` → `popups`. Content execution belongs
 to the `copy` module (explicitly invoke `copy` → `outreach` for B2B cold email);
