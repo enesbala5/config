@@ -130,10 +130,10 @@ The home server configuration provisions base system dependencies, firewall rule
 #### Sleep and Wake
 
 - **logind** owns lid-close and power-button events: closing the lid or a short power-button press requests suspend; a long press requests power-off. Default dock/external-monitor handling and post-resume holdoff are unchanged.
-- **hypridle** owns idle timers, locks the session before suspend, and sends a plain Hyprland DPMS-on command after resume or activity following idle screen-off.
+- **hypridle** owns idle timers and locks the session before suspend. Its wake hook explicitly powers outputs on and verifies DPMS; after suspend it also asks `hyprdynamicmonitors` to recheck the connected outputs once. Idle activity does not reapply the monitor profile.
 - **hyprlock** provides the lock screen. There are no compositor lid bindings, acpid power handlers, panel-recovery scripts, or custom resume debounce timers.
 
-After changing this setup, rebuild NixOS, reload Hyprland (`hyprctl reload`), and restart the idle daemon (`systemctl --user restart hypridle`). Test a lid-close/open cycle; if Linux resumes but the display remains dark, investigate the compositor/GPU path rather than adding another suspend handler.
+After changing the symlinked `hypridle.conf`, log out and back in, or stop the current `hypridle` process and relaunch it with `hyprctl dispatch 'hl.dsp.exec_cmd("hypridle")'` (it is a Hyprland autostart, not a systemd service). Inspect wake attempts with `journalctl -b -t hypr-display-wake`. Test lid wake without input and suspend → unplug Xiaomi → resume → reconnect. After undocking, `hyprctl -j monitors all` should show `eDP-1` powered on, with zero top reservation and the bottom Waybar reservation intact. If DPMS is on but the panel remains dark, investigate the compositor/GPU path rather than adding another suspend handler.
 
 #### Caffeinate
 
