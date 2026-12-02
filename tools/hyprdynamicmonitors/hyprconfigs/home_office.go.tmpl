@@ -45,7 +45,7 @@ hl.dispatch(hl.dsp.workspace.move({ workspace = "9", monitor = "{{$dell.Name}}" 
 {{ end }}
 
 {{- $laptop := index .MonitorsByTag "laptop" -}}
-{{- if $laptop }}
+{{- if and $laptop $xiaomi $dell }}
 hl.monitor({ output = "{{$laptop.Name}}", disabled = true })
 {{ end }}
 

@@ -52,7 +52,7 @@ hl.window_rule({
 {{ end }}
 
 {{- $laptop := index .MonitorsByTag "laptop" -}}
-{{- if $laptop }}
+{{- if and $laptop $xiaomi }}
 hl.monitor({ output = "{{$laptop.Name}}", disabled = true })
 {{ end }}
 
