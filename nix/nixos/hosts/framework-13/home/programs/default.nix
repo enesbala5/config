@@ -361,19 +361,6 @@ in
         ];
       };
 
-      spotifast = {
-        name = "Spotifast";
-        genericName = "Spotify Desktop Client";
-        icon = "${data.configDirectory}/tools/links/spotify.png";
-        exec = "appimage-run ${data.homeDirectory}/programs/spotifast/program.AppImage";
-        type = "Application";
-        terminal = false;
-        categories = [
-          "Audio"
-          "AudioVideo"
-        ];
-      };
-
       zapfast = {
         name = "Zapfast";
         genericName = "WhatsApp Desktop Client";
