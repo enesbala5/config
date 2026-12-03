@@ -1,0 +1,71 @@
+# Shared automation browser
+
+One browser process, one profile, and one CDP port for agents, Playwright, and
+Karakeep. It is not the interactive desk browser. The binary is the module's
+`package` option; clients only use the CDP URL, so the package can be swapped
+without changing units or `manage-browser`.
+
+| Unit | Role |
+| --- | --- |
+| `browser-cdp.service` | The browser, its profile (`/var/lib/browser/profile`), and the debugging port |
+| `browser-mcp.service` | Playwright MCP attached with `--cdp-endpoint` only. It never launches a browser |
+| `browser-recordings-share.service` | Mounts the recordings directory into Incus guests when `mcp.shareWith` is set |
+
+Both browser units are user services. They are installed when
+`modules.browser.enable` is set and stay stopped unless `autoStart` is true.
+`autoStart` also turns on lingering so a headless host can bring them up at
+boot. Turning the browser off always stops MCP first. Stopping MCP leaves CDP
+running.
+
+The debugging port is not added to `allowedTCPPorts`. Containers on a host that
+already trusts its docker bridges can use `host.docker.internal`. LAN clients
+stay blocked.
+
+## CLI
+
+`manage-browser` calls `scripts/utilities/manage-browser.sh`:
+
+```sh
+manage-browser on
+manage-browser off
+manage-browser status
+manage-browser restart
+manage-browser logs
+manage-browser mcp on
+manage-browser mcp off
+manage-browser mcp status
+manage-browser mcp restart
+manage-browser mcp logs
+```
+
+| Command | Effect |
+| --- | --- |
+| `on` | Start CDP. Leave MCP as it was. |
+| `off` | Stop MCP (if installed), then CDP. |
+| `mcp on` | Start CDP if needed, wait until `/json/version` answers, then start MCP. |
+| `mcp off` | Stop MCP. CDP stays up for Karakeep and other CDP clients. |
+| `restart` | Restart CDP. If MCP was active, start it again after CDP answers. |
+
+Headed hosts (`cdp.headless = false`) import the Hyprland session in
+`manage-browser on`, the same way Sunshine does. Run that command from a
+terminal inside the session. Headless hosts skip the session import. The headed
+window is parked on `cdp.workspace` (default 11).
+
+## Hosts
+
+`framework-13` is on demand: CDP `127.0.0.1:9333`, headed, nothing starts at
+login. `home-server` starts CDP `0.0.0.0:9222` and MCP `10.0.100.1:8931` at
+boot. Guests keep using `http://10.0.100.1:8931/mcp`.
+
+Karakeep should drop its Chrome sidecar and set:
+
+```text
+BROWSER_WEB_URL=http://host.docker.internal:9222
+```
+
+That service is configured in Coolify, not in this repository.
+
+## Desk browser
+
+The interactive browser on `framework-13` is unchanged. Do not point it at this
+profile or port.

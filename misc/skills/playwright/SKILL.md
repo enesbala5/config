@@ -1,18 +1,16 @@
 ---
 name: playwright
-description: Drive the dedicated Playwright Helium browser over CDP, or the human's Helium/Chrome when explicitly asked. Use when automating the real desktop browser, taking screenshots, clicking, filling forms, scraping, driving Playwright MCP, or when the user mentions Playwright, Helium CDP, chrome remote debugging, or connectOverCDP.
+description: Drive the shared automation browser over CDP, or the human's desk browser when explicitly asked. Use when automating the real desktop browser, taking screenshots, clicking, filling forms, scraping, driving Playwright MCP, or when the user mentions Playwright, browser CDP, chrome remote debugging, or connectOverCDP.
 ---
 
-# Playwright + Helium CDP
+# Playwright + shared browser
 
-Playwright has its **own dedicated Helium instance** on CDP port **9333**. The
-human's browsing Helium stays on 9222 and is never automated by default.
+Playwright attaches to the **shared automation browser** on CDP port **9333**
+(`framework-13`). That browser is not the interactive desk browser.
 
-The dedicated instance has its own profile (`~/.cache/playwright-agent-helium`)
-and one fixed window, parked on workspace 11 at launch. Playwright pages open as
-**tabs in that one window** — no new windows, no title markers, no hooks that
-move windows around. If you need to inspect it visually, go to workspace 11 or
-find it with `hypruse desktop`.
+It has its own profile (`/var/lib/browser/profile`) and, when headed, one window
+parked on workspace 11. Playwright pages open as **tabs in that one window**.
+If you need to see it, go to workspace 11 or find it with `hypruse desktop`.
 
 Do not download Playwright's Chromium. Do not launch an isolated browser unless
 the user asks for `--isolated`.
@@ -28,12 +26,13 @@ live in `PLAYWRIGHT_BROWSERS_PATH` for isolated Playwright Test only.
 ## Before any automation
 
 ```bash
-playwright-helium
+manage-browser on
 ```
 
-Prints `http://127.0.0.1:9333` when ready. It is idempotent: if the agent
-browser is already up it just prints the URL. `playwright-mcp` calls this for
-you, so a connected Playwright MCP server usually needs no manual step.
+CDP answers at `http://127.0.0.1:9333/json/version` when it is ready. `on` is
+idempotent. `manage-browser mcp on` starts the optional MCP daemon after CDP.
+`playwright-mcp` runs `manage-browser on` for you, then attaches with
+`--cdp-endpoint`. Stop with `manage-browser off` (that also stops MCP).
 
 Use `127.0.0.1`, not `localhost` (IPv6).
 
@@ -53,7 +52,7 @@ a context; it cannot be enabled retroactively on an existing CDP context.
 
 If the `playwright` MCP server is connected, use those tools. `playwright-mcp.sh`
 starts/reuses the agent browser and runs
-`@playwright/mcp --cdp-endpoint=http://127.0.0.1:9333`. After changing this
+`@playwright/mcp --cdp-endpoint=http://127.0.0.1:9333` after `manage-browser on`. After changing this
 endpoint, restart the MCP client so it picks up the new port.
 
 ## Shell scripts (no MCP)
@@ -81,7 +80,7 @@ const { chromium } = require("playwright-core");
 '
 ```
 
-`browser.close()` disconnects Playwright. It does not quit Helium.
+`browser.close()` disconnects Playwright. It does not quit the automation browser.
 
 ## Common actions
 
@@ -111,7 +110,7 @@ Only when the user wants a clean test browser, not the agent session:
 
 ## Troubleshooting
 
-- Agent CDP down → run `playwright-helium`; check `ss -tlnp | grep 9333`.
+- Agent CDP down → run `manage-browser on`; check `ss -tlnp | grep 9333`.
 - `npx` / MCP missing `node` → NixOS rebuild so `nodejs` is on PATH, then restart the MCP client.
-- Agent window disappeared → `playwright-helium` reopens it on workspace 11.
+- Agent window disappeared → `manage-browser on` opens it again on workspace 11.
 - Need the human's browser for a logged-in session → they must explicitly ask; use `helium-cdp` (9222).

@@ -1,4 +1,5 @@
-# Playwright on NixOS: packaged browsers + CDP into Helium (preferred) or Chrome.
+# Playwright on NixOS. The shared automation browser is browser-cdp.service.
+# Start it with manage-browser. The desk browser is unchanged.
 {
   pkgs,
   lib,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point a guest agent at the host Helium Playwright MCP.
+# Point a guest agent at the host automation-browser Playwright MCP.
 # Runs inside the guest (cloud-init or `incus exec`).
 #
 # hermes: registers the MCP server as `playwright`, pins `browser.backend: "off"`
@@ -14,16 +14,16 @@ set -euo pipefail
 
 ROLE="${1:?usage: configure-browser-mcp.sh hermes|openhands}"
 URL="${HELIUM_MCP_URL:-http://10.0.100.1:8931/mcp}"
-RECORDINGS="${HELIUM_RECORDINGS:-/var/lib/helium-browser/recordings}"
-# The endpoint is `@playwright/mcp` driving headless Helium (home-server
-# helium-browser-mcp module); `helium-browser` was the previous entry name.
+RECORDINGS="${HELIUM_RECORDINGS:-/var/lib/browser/recordings}"
+# Host Playwright MCP attached to the shared automation browser.
+# `helium-browser` was the previous MCP entry name.
 MCP_SERVER_NAME="playwright"
 LEGACY_MCP_SERVER_NAME="helium-browser"
 
-install -d -m 0755 "$RECORDINGS" /usr/local/share/helium-browser
-printf 'HELIUM_MCP_URL=%s\nHELIUM_RECORDINGS=%s\n' "$URL" "$RECORDINGS" \
-  > /etc/helium-browser.env
-chmod 0644 /etc/helium-browser.env
+install -d -m 0755 "$RECORDINGS"
+printf 'BROWSER_MCP_URL=%s\nBROWSER_RECORDINGS=%s\n' "$URL" "$RECORDINGS" \
+  > /etc/browser.env
+chmod 0644 /etc/browser.env
 
 ensure_pyyaml() {
   if python3 -c 'import yaml' >/dev/null 2>&1; then

@@ -22,9 +22,26 @@ in
     # Existing Hyprland desktop streaming over Tailscale (issue #111).
     # Shared, opt-in module; off by default until `manage-sunshine on`.
     ../../modules/sunshine
+
+    # Shared automation browser. Installed, idle until `manage-browser on`.
+    ../../modules/browser
   ];
 
   modules.sunshine.enable = true;
+
+  modules.browser = {
+    enable = true;
+    cdp = {
+      autoStart = false;
+      headless = false;
+      port = 9333;
+      listenAddress = "127.0.0.1";
+    };
+    mcp = {
+      enable = true;
+      autoStart = false;
+    };
+  };
 
   # Seed a writable rclone.conf for gdrive bisync (OAuth token refresh).
   # Overwritten on every activation (rebuild/boot) from the agenix secret.

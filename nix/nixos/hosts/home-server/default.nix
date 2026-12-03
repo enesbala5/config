@@ -26,12 +26,14 @@ in
     ./modules/ai
     ./modules/incus-ai-agent
     ./modules/incus-hermes-agent
-    ./modules/helium-browser-mcp
     ./modules/caddy
 
     # On-demand Hyprland desktop streaming over Tailscale. Shared module;
     # installed but off by default until `manage-sunshine on` in the session.
     ../../modules/sunshine
+
+    # Shared automation browser for agents, Playwright, and Karakeep.
+    ../../modules/browser
   ];
 
   modules.sunshine.enable = true;
@@ -49,8 +51,26 @@ in
   homeServer.incusAiAgent.corsOrigins = [ "https://agent.enesbala.com" ];
   homeServer.incusHermesAgent.enable = true;
 
-  # Headless Helium on this host. Both guests dial incusbr0; Hyprland stays unused.
-  homeServer.heliumBrowserMcp.enable = true;
+  # Always-on automation browser. Guests dial MCP on incusbr0; Karakeep uses CDP.
+  modules.browser = {
+    enable = true;
+    cdp = {
+      autoStart = true;
+      headless = true;
+      port = 9222;
+      listenAddress = "0.0.0.0";
+    };
+    mcp = {
+      enable = true;
+      autoStart = true;
+      port = 8931;
+      listenAddress = "10.0.100.1";
+      shareWith = [
+        "hermes-agent"
+        "byok-agent"
+      ];
+    };
+  };
 
   # Tailscale-only Caddy front end. Upstreams are the guests' pinned incusbr0
   # addresses, so Caddy dials the guest directly — no host-side port forwards.
