@@ -42,6 +42,11 @@
       enable = true;
       fhs = true; # MCP servers need npx/uvx/docker available inside Claude Desktop.
     };
+    modules.home.grok = {
+      enable = true;
+      build.cli.enable = true;
+      bot.enable = true;
+    };
     modules.home.easyeffects.enable = true;
 
     # Client for the GPU host: upscale-remote copies clips to home-server, runs

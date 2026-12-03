@@ -1,0 +1,9 @@
+[models]
+default = "default"
+default_reasoning_effort = "medium"
+
+[ui]
+permission_mode = "always-approve"
+
+[features]
+keybindings = true

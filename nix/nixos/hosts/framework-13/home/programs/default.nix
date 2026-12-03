@@ -120,9 +120,8 @@ in
     ++ (with inputs; [
       hyprshutdown.packages.${system}.default
       zed-editor.packages.${system}.default
+      # IDE only — do not install cursor-cli (its `agent` is Cursor-channel).
       cursor-nix.packages.${system}.default
-      cursor-nix.packages.${system}.cursor-cli
-      grok-bot.packages.${system}.default
       omacut.packages.${system}.default
       zaku.packages.${system}.default # API Client
       dbflux.packages.${system}.default

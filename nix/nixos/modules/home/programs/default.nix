@@ -33,6 +33,7 @@
     ./wlctl
     ./chatgpt
     ./claude-desktop
+    ./grok
     ./easyeffects
     ./upscaling
     ./remote-render
