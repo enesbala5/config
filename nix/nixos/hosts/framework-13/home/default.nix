@@ -16,10 +16,16 @@
     ../../../modules/home/programs/codex
     ../../../modules/home/programs/antseed
     ../../../modules/home/programs/local-ai
+    ../../../modules/home/programs/prompt-library.nix
   ];
 
   config = {
     modules.home.opencode.enable = true;
+    modules.home.promptLibrary = {
+      enable = true;
+      pi.enable = true;
+      opencode.enable = true;
+    };
     modules.home.codex.enable = true;
     modules.home.herdr.enable = true;
     modules.home.herdr.gpui = false;

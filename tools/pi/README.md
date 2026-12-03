@@ -106,6 +106,13 @@ The `pi` binary itself comes from the `pi` flake input
 `nix/nixos/hosts/framework-13/home/programs/default.nix`, so it needs no manual
 install.
 
+## Prompt templates
+
+Edit a Markdown file in `tools/pi/agent/prompts/` and run `/reload`. The
+filename becomes the slash command; try `/prompt-demo git worktrees`.
+For private templates shared with OpenCode, see the
+[encrypted prompt library](../prompts/README.md).
+
 ## New-machine setup
 
 Only credentials and the npm packages need a first run; the config files

@@ -15,6 +15,7 @@
     "npm:@ogulcancelik/pi-minimal-footer",
     "npm:pi-sidebar-tui"
   ],
+  "prompts": ["~/config/tools/pi/agent/prompts", "private-prompts"],
   "defaultThinkingLevel": "medium",
   "theme": "circus-light/circus",
   "terminal": {
