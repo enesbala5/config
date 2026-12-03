@@ -92,12 +92,81 @@ let
     wait "$pid"
   '';
 
+  # Chromium rejects DevTools HTTP when Host is a hostname (e.g.
+  # host.docker.internal). Rewrite Host to the loopback backend so Docker
+  # clients can use host.docker.internal; Playwright/Karakeep then rewrite
+  # the WebSocket URL back to the client-facing host.
+  cdpProxyJs = pkgs.writeText "browser-cdp-proxy.mjs" ''
+    import net from "node:net";
+
+    const listenHost = ${builtins.toJSON cfg.cdp.listenAddress};
+    const listenPort = ${toString cfg.cdp.port};
+    const backendHost = "127.0.0.1";
+    const backendPort = ${toString cdpBackendPort};
+    const hostRe = /^Host:[^\r\n]*\r\n/im;
+
+    const server = net.createServer((client) => {
+      const backend = net.connect(backendPort, backendHost, () => {
+        let buf = Buffer.alloc(0);
+        let headed = false;
+
+        const flushHeaders = () => {
+          if (headed) return;
+          const idx = buf.indexOf("\r\n\r\n");
+          if (idx === -1) {
+            if (buf.length > 65536) {
+              backend.write(buf);
+              headed = true;
+              buf = Buffer.alloc(0);
+            }
+            return;
+          }
+          let head = buf.subarray(0, idx).toString("binary");
+          if (!head.endsWith("\r\n")) head += "\r\n";
+          const replacement = `Host: ''${backendHost}:''${backendPort}\r\n`;
+          if (hostRe.test(head)) head = head.replace(hostRe, replacement);
+          else {
+            const nl = head.indexOf("\r\n");
+            head = head.slice(0, nl + 2) + replacement + head.slice(nl + 2);
+          }
+          const rest = buf.subarray(idx + 4);
+          backend.write(Buffer.from(head + "\r\n", "binary"));
+          if (rest.length) backend.write(rest);
+          headed = true;
+          buf = Buffer.alloc(0);
+        };
+
+        client.on("data", (chunk) => {
+          if (!headed) {
+            buf = Buffer.concat([buf, chunk]);
+            flushHeaders();
+          } else {
+            backend.write(chunk);
+          }
+        });
+        backend.on("data", (chunk) => client.write(chunk));
+        const closeBoth = () => {
+          client.destroy();
+          backend.destroy();
+        };
+        client.on("error", closeBoth);
+        backend.on("error", closeBoth);
+        client.on("close", () => backend.destroy());
+        backend.on("close", () => client.destroy());
+      });
+      backend.on("error", () => client.destroy());
+    });
+
+    server.listen(listenPort, listenHost, () => {
+      console.log(
+        `CDP proxy listening on ''${listenHost}:''${listenPort} -> ''${backendHost}:''${backendPort}`,
+      );
+    });
+  '';
+
   cdpProxyScript = pkgs.writeShellScript "browser-cdp-proxy" ''
     set -euo pipefail
-    # Expose loopback DevTools on the configured non-loopback address.
-    exec ${lib.getExe pkgs.socat} \
-      TCP-LISTEN:${toString cfg.cdp.port},bind=${lib.escapeShellArg cfg.cdp.listenAddress},fork,reuseaddr \
-      TCP:127.0.0.1:${toString cdpBackendPort}
+    exec ${lib.getExe' pkgs.nodejs "node"} ${cdpProxyJs}
   '';
 
   mcpScript = pkgs.writeShellScript "browser-mcp" ''

@@ -8,7 +8,7 @@ without changing units or `manage-browser`.
 | Unit | Role |
 | --- | --- |
 | `browser-cdp.service` | The browser, its profile (`/var/lib/browser/profile`), and the loopback DevTools port |
-| `browser-cdp-proxy.service` | Optional. When `cdp.listenAddress` is not loopback, socat exposes `listenAddress:port` to the loopback backend |
+| `browser-cdp-proxy.service` | Optional. When `cdp.listenAddress` is not loopback, a small Python proxy exposes `listenAddress:port` to the loopback backend and rewrites the HTTP `Host` header so `host.docker.internal` works |
 | `browser-mcp.service` | Playwright MCP attached with `--cdp-endpoint` only. It never launches a browser |
 | `browser-recordings-share.service` | Mounts the recordings directory into Incus guests when `mcp.shareWith` is set |
 
@@ -21,9 +21,11 @@ running.
 Chromium only binds DevTools to loopback (`127.0.0.1`, then `::1`).
 `--remote-debugging-address` is ignored. For Docker/Karakeep, set
 `cdp.listenAddress = "0.0.0.0"`: the browser listens on `127.0.0.1:(port+1)` and
-`browser-cdp-proxy` forwards `0.0.0.0:port`. The debugging port is not added to
-`allowedTCPPorts`. Containers on a host that already trusts its docker bridges
-can use `host.docker.internal`. LAN clients stay blocked.
+`browser-cdp-proxy` forwards `0.0.0.0:port`, rewriting `Host` to loopback
+(Chromium rejects hostname Host headers such as `host.docker.internal`). The
+debugging port is not added to `allowedTCPPorts`. Containers on a host that
+already trusts its docker bridges can use `host.docker.internal`. LAN clients
+stay blocked.
 
 ## CLI
 
