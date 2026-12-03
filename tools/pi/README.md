@@ -15,6 +15,7 @@ tools/pi/agent/
 │   └── circus-light.json
 ├── extensions/
 │   ├── attach-pasted-images.ts     # symlinked
+│   ├── compact-tools.ts            # loaded by settings.json
 │   ├── ctrl-p-slash.ts             # symlinked
 │   ├── herdr-pi-title.ts           # symlinked; pi title -> Herdr pane title
 │   ├── rewind.ts                   # symlinked
@@ -159,6 +160,7 @@ and how to point another harness at the same endpoint:
 | Key | Action |
 | --- | --- |
 | `Ctrl+/` | Open the model selector (`keybindings.json`) |
+| `Ctrl+O` | Toggle all tool calls between short previews and full output |
 | `Ctrl+Shift+/` | Cycle thinking level (`keybindings.json`) |
 | `Shift+Tab` | Cycle normal → plan → ask mode (`modes/`) |
 | `Ctrl+Alt+P` | Jump to/from plan mode (`modes/`) |
@@ -183,6 +185,14 @@ Unsolicited MCP connection notices are hidden; `/mcp` and connected tools still
 work. Restart Pi to load the settings; the test command below also checks the
 composer widths and notice filter. The fixed header uses Pi 1.7's fullscreen
 layout; other renderers get a normal document header.
+
+## Compact tool output
+
+Collapsed tool calls show the command or tool name and the last two nonblank
+output lines, with a visible failure label. Press `Ctrl+O` for full output, or click an individual
+completed tool row in fullscreen mode. Assistant answers and inline images
+are unchanged. The extension is loaded through `settings.json` from
+`~/config`, like the tracked prompts. Run `/reload` to update an open session.
 
 ## Extensions
 
