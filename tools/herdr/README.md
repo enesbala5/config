@@ -81,6 +81,10 @@ status labels. Ctrl+P opens the command palette, which shares the picker’s
 translucent frame, search bar, row styles and keyboard hints. Run
 `node --test tools/herdr/desktop/tests/picker.test.mjs`.
 
+T3 Worktrees notifications stack below the tab bar at the top right. Agent
+alerts show the emitting program's icon, space artwork and tab; click the alert
+to jump to the agent, or × to dismiss it. The rail disappears when empty.
+
 ### Desktop project icons
 
 The T3 Worktrees Spaces and Inbox sidebars match the repository directory basename (or
