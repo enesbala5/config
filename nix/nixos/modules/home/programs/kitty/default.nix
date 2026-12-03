@@ -64,10 +64,11 @@
     settings = {
       # ---
       # Fonts
-      # Stylix sets font_family (monospace) and font_size; override italic/bold-italic here.
+      # Override Stylix's monospace face for Kitty only.
+      font_family = "postscript_name=FiraCode-Light";
+      bold_font = "postscript_name=FiraCode-Medium";
       italic_font = "Operator Mono Book Italic";
       bold_italic_font = "Operator Mono Medium Italic";
-      bold_font = "Operator Mono Medium";
       font_size = "13";
 
       # ---
