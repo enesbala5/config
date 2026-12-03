@@ -51,6 +51,24 @@ hl.window_rule({
 	animation = "slide right",
 })
 
+-- Quickpost: Vicinae-style blur/dim and no animation, above the 26 px Waybar.
+-- The app supplies the 85% alpha surface; unlike Vicinae it is a regular window.
+hl.window_rule({
+	name = "quickpost-composer",
+	match = { class = "^quickpost$" },
+	float = true,
+	pin = true,
+	size = { "520", "200" },
+	move = { "((monitor_w - 520) / 2)", "(monitor_h - 240)" },
+	no_initial_focus = false,
+	border_size = 0,
+	rounding = 0,
+	no_shadow = true,
+	no_blur = false,
+	dim_around = true,
+	no_anim = true,
+})
+
 hl.window_rule({
 	match = { class = "(org.gnome.Calculator)" },
 	float = true,
