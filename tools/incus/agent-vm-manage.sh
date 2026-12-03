@@ -160,7 +160,7 @@ ensure_helium_browser() {
   attach="${root}/attach-helium-recordings.sh"
   echo "==> Pointing OpenHands at host Helium MCP..."
   if [[ -f "$attach" ]]; then
-    HELIUM_RECORDINGS="${HELIUM_RECORDINGS:-/var/lib/helium-browser/recordings}" \
+    HELIUM_RECORDINGS="${HELIUM_RECORDINGS:-/var/lib/browser/recordings}" \
       bash "$attach" "$VM_NAME" || echo "Warning: recording disk was not attached" >&2
   fi
   incus file push "$configure" "${VM_NAME}/usr/local/bin/configure-browser-mcp.sh" \

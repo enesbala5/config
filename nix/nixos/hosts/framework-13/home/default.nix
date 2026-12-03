@@ -50,6 +50,7 @@
         prefix = "${data.configDirectory}/scripts/utilities";
         entries = {
           manage-sunshine = "manage-sunshine.sh";
+          manage-browser = "manage-browser.sh";
           reload-hyprlock = "reload-hyprlock.sh";
           clear-monitor-config = "clear-monitor-lua.sh";
           toggle-polarity = "toggle-polarity.sh";

@@ -19,6 +19,7 @@
     {
       prefix = "${data.configDirectory}/scripts/utilities";
       entries.manage-sunshine = "manage-sunshine.sh";
+      entries.manage-browser = "manage-browser.sh";
     }
     {
       prefix = "${data.configDirectory}/scripts/hosts/home-server/smartd";

@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# Start and stop the shared automation browser (CDP) and its optional MCP client.
+set -euo pipefail
+
+cdp_unit=browser-cdp.service
+mcp_unit=browser-mcp.service
+
+usage() {
+  printf '%s\n' \
+    'Usage: manage-browser {on|off|status|restart|logs|help}' \
+    '       manage-browser mcp {on|off|status|restart|logs}' \
+    '  on       Start the automation browser (CDP). Leaves MCP as-is.' \
+    '  off      Stop MCP first, then CDP.' \
+    '  restart  Restart CDP. If MCP was active, bring it back after CDP answers.' \
+    '  status   Show unit state (nonzero when inactive).' \
+    '  logs     Follow the journal (Ctrl-C does not stop the browser).' \
+    '  mcp on   Start MCP, starting CDP first if it is down.' \
+    '  mcp off  Stop MCP only. CDP stays up.' \
+    'The desk browser is not part of this command.'
+}
+
+read_conf() {
+  local conf="${BROWSER_MANAGE_CONF:-/etc/browser/manage.conf}" key value
+  NEEDS_SESSION=0
+  CDP_PORT=9222
+  [[ -f "$conf" ]] || return 0
+  while IFS='=' read -r key value; do
+    case "$key" in
+      NEEDS_SESSION) NEEDS_SESSION="$value" ;;
+      CDP_PORT) CDP_PORT="$value" ;;
+    esac
+  done <"$conf"
+}
+
+units_for_logs() {
+  if mcp_installed; then
+    printf '%s\n' "$cdp_unit" "$mcp_unit"
+  else
+    printf '%s\n' "$cdp_unit"
+  fi
+}
+
+failure() {
+  local unit
+  local -a units=() journal=(--user)
+  printf 'Error: %s\n' "$1" >&2
+  while IFS= read -r unit; do
+    units+=("$unit")
+    journal+=(-u "$unit")
+  done < <(units_for_logs)
+  systemctl --user status "${units[@]}" --no-pager >&2 || true
+  printf '\nRecent browser logs:\n' >&2
+  journalctl "${journal[@]}" -b -n 30 --no-pager >&2 || true
+  printf '\nTry: manage-browser status / manage-browser logs\n' >&2
+  return 1
+}
+
+active_state() {
+  systemctl --user show "$1" --property=ActiveState --value
+}
+
+mcp_installed() {
+  [[ "$(systemctl --user show "$mcp_unit" --property=LoadState --value)" == loaded ]]
+}
+
+import_session() {
+  local variable
+  local -a environment=(WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE)
+  if [[ "$NEEDS_SESSION" != 1 ]]; then
+    return 0
+  fi
+  if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" || -z "${WAYLAND_DISPLAY:-}" ]]; then
+    printf '%s\n' \
+      'Error: no Hyprland session found (WAYLAND_DISPLAY or HYPRLAND_INSTANCE_SIGNATURE is missing).' \
+      'Run manage-browser on from a terminal inside the Hyprland session.' >&2
+    return 1
+  fi
+  export XDG_SESSION_TYPE=wayland
+  environment+=(XDG_SESSION_TYPE)
+  for variable in DISPLAY XDG_CURRENT_DESKTOP; do
+    [[ -z "${!variable:-}" ]] || environment+=("$variable")
+  done
+  if ! systemctl --user import-environment "${environment[@]}"; then
+    failure 'Could not import the Hyprland environment into the user service manager.'
+    return 1
+  fi
+}
+
+wait_for_unit() {
+  local unit="$1" expected="$2" state attempt
+  for ((attempt = 0; attempt < 20; attempt++)); do
+    state="$(active_state "$unit")" || return 1
+    [[ "$state" == "$expected" ]] && return 0
+    [[ "$expected" == active && "$state" == failed ]] && break
+    sleep 0.25
+  done
+  printf 'Service state: %s=%s (expected %s).\n' "$unit" "$state" "$expected" >&2
+  return 1
+}
+
+wait_for_cdp() {
+  local attempt
+  for ((attempt = 0; attempt < 60; attempt++)); do
+    if curl -sf --max-time 1 "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null; then
+      return 0
+    fi
+    if [[ "$(active_state "$cdp_unit")" == failed ]]; then
+      break
+    fi
+    sleep 0.5
+  done
+  printf 'CDP did not answer on http://127.0.0.1:%s/json/version.\n' "$CDP_PORT" >&2
+  return 1
+}
+
+start_cdp() {
+  local action="$1"
+  if ! import_session; then
+    return 1
+  fi
+  if [[ "$action" == restart ]]; then
+    printf 'Restarting the automation browser...\n'
+  else
+    printf 'Starting the automation browser...\n'
+  fi
+  if ! systemctl --user "$action" "$cdp_unit"; then
+    failure 'Could not start the automation browser.'
+    return 1
+  fi
+  if ! wait_for_unit "$cdp_unit" active; then
+    failure 'The automation browser did not become active.'
+    return 1
+  fi
+  if ! wait_for_cdp; then
+    failure "The automation browser did not open CDP on port ${CDP_PORT}."
+    return 1
+  fi
+  printf 'Automation browser is ON (CDP http://127.0.0.1:%s).\n' "$CDP_PORT"
+}
+
+stop_unit() {
+  local unit="$1"
+  if ! systemctl --user stop "$unit"; then
+    failure "Could not stop ${unit}."
+    return 1
+  fi
+  if ! wait_for_unit "$unit" inactive; then
+    failure "${unit} did not become inactive."
+    return 1
+  fi
+}
+
+browser_off() {
+  printf 'Stopping the automation browser...\n'
+  if mcp_installed; then
+    if ! stop_unit "$mcp_unit"; then
+      return 1
+    fi
+  fi
+  if ! stop_unit "$cdp_unit"; then
+    return 1
+  fi
+  printf '%s\n' 'Automation browser is OFF.'
+}
+
+browser_on() {
+  start_cdp start
+}
+
+browser_restart() {
+  local mcp_was_active=0
+  if mcp_installed && [[ "$(active_state "$mcp_unit")" == active ]]; then
+    mcp_was_active=1
+    if ! stop_unit "$mcp_unit"; then
+      return 1
+    fi
+  fi
+  if ! start_cdp restart; then
+    return 1
+  fi
+  if [[ "$mcp_was_active" == 1 ]]; then
+    mcp_on
+  fi
+}
+
+mcp_on() {
+  if ! mcp_installed; then
+    printf '%s\n' 'Error: MCP unit is not installed (modules.browser.mcp.enable).' >&2
+    return 1
+  fi
+  if [[ "$(active_state "$cdp_unit")" != active ]]; then
+    if ! start_cdp start; then
+      return 1
+    fi
+  elif ! wait_for_cdp; then
+    failure "CDP is active but not answering on port ${CDP_PORT}."
+    return 1
+  fi
+  printf 'Starting Playwright MCP...\n'
+  if ! systemctl --user start "$mcp_unit"; then
+    failure 'Could not start Playwright MCP.'
+    return 1
+  fi
+  if ! wait_for_unit "$mcp_unit" active; then
+    failure 'Playwright MCP did not become active.'
+    return 1
+  fi
+  printf '%s\n' 'Playwright MCP is ON. The automation browser stays up if you stop MCP.'
+}
+
+mcp_off() {
+  if ! mcp_installed; then
+    printf '%s\n' 'Error: MCP unit is not installed (modules.browser.mcp.enable).' >&2
+    return 1
+  fi
+  printf 'Stopping Playwright MCP...\n'
+  if ! stop_unit "$mcp_unit"; then
+    return 1
+  fi
+  printf '%s\n' 'Playwright MCP is OFF. The automation browser is still running.'
+}
+
+mcp_restart() {
+  if ! mcp_installed; then
+    printf '%s\n' 'Error: MCP unit is not installed (modules.browser.mcp.enable).' >&2
+    return 1
+  fi
+  if [[ "$(active_state "$cdp_unit")" != active ]]; then
+    if ! start_cdp start; then
+      return 1
+    fi
+  elif ! wait_for_cdp; then
+    failure "CDP is active but not answering on port ${CDP_PORT}."
+    return 1
+  fi
+  printf 'Restarting Playwright MCP...\n'
+  if ! systemctl --user restart "$mcp_unit"; then
+    failure 'Could not restart Playwright MCP.'
+    return 1
+  fi
+  if ! wait_for_unit "$mcp_unit" active; then
+    failure 'Playwright MCP did not become active.'
+    return 1
+  fi
+  printf '%s\n' 'Playwright MCP restarted.'
+}
+
+show_status() {
+  local -a units=()
+  if [[ "${1:-}" == mcp ]]; then
+    units+=("$mcp_unit")
+  else
+    while IFS= read -r unit; do
+      units+=("$unit")
+    done < <(units_for_logs)
+  fi
+  systemctl --user status "${units[@]}" --no-pager
+}
+
+follow_logs() {
+  local -a args=()
+  local unit
+  if [[ "${1:-}" == mcp ]]; then
+    args+=(-u "$mcp_unit")
+  else
+    while IFS= read -r unit; do
+      args+=(-u "$unit")
+    done < <(units_for_logs)
+  fi
+  printf '%s\n' 'Following browser logs (Ctrl-C exits without stopping the browser)...'
+  journalctl --user "${args[@]}" -b -n 100 -f
+}
+
+read_conf
+
+if [[ "${1:-help}" == mcp ]]; then
+  if (( $# > 2 )); then
+    usage >&2
+    exit 2
+  fi
+  case "${2:-help}" in
+    on) mcp_on ;;
+    off) mcp_off ;;
+    restart) mcp_restart ;;
+    status) show_status mcp ;;
+    logs) follow_logs mcp ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+
+if (( $# > 1 )); then
+  usage >&2
+  exit 2
+fi
+
+case "${1:-help}" in
+  on) browser_on ;;
+  off) browser_off ;;
+  restart) browser_restart ;;
+  status) show_status ;;
+  logs) follow_logs ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

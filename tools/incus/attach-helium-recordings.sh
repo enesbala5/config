@@ -3,7 +3,7 @@
 set -euo pipefail
 
 VM_NAME="${1:?usage: attach-helium-recordings.sh <vm-name>}"
-SRC="${HELIUM_RECORDINGS:-/var/lib/helium-browser/recordings}"
+SRC="${HELIUM_RECORDINGS:-/var/lib/browser/recordings}"
 OWNER="${HELIUM_OWNER:-e}"
 
 if ! incus info "$VM_NAME" >/dev/null 2>&1; then
