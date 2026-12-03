@@ -178,7 +178,8 @@
 
       monospace = {
         name = "Fira Code Retina";
-        package = pkgs.fira-code;
+        # Match the system package so the variable face does not shadow the static ones.
+        package = pkgs.fira-code.override { useVariableFont = false; };
       };
     };
 

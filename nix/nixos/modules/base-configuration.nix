@@ -459,7 +459,8 @@
       noto-fonts-cjk-sans
       noto-fonts-color-emoji
       mplus-outline-fonts.githubRelease
-      fira-code
+      # Herdr Desktop can select the upstream static Bold face reliably.
+      (fira-code.override { useVariableFont = false; })
       nerd-fonts.fira-code
       fira-code-symbols
       work-sans
