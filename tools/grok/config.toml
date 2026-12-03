@@ -3,7 +3,7 @@ default = "default"
 default_reasoning_effort = "medium"
 
 [ui]
-permission_mode = "always-approve"
+permission_mode = "ask"
 
 [features]
 keybindings = true
