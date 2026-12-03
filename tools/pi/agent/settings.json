@@ -7,6 +7,9 @@
     "openai/gpt-6-luna",
     "openai/gpt-6.2-astra",
     "openai/gpt-6.2-sol",
+    "openai-secondary/gpt-6-luna",
+    "openai-secondary/gpt-6.2-astra",
+    "openai-secondary/gpt-6.2-sol",
     "home-server/qwen"
   ],
   "hideThinkingBlock": true,
@@ -15,7 +18,10 @@
     "npm:@ogulcancelik/pi-minimal-footer",
     "npm:pi-sidebar-tui"
   ],
-  "prompts": ["~/config/tools/pi/agent/prompts", "private-prompts"],
+  "prompts": [
+    "~/config/tools/pi/agent/prompts",
+    "private-prompts"
+  ],
   "defaultThinkingLevel": "medium",
   "theme": "circus-light/circus",
   "terminal": {

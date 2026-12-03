@@ -7,7 +7,8 @@
   "app.session.tree": "ctrl+shift+r",
   "app.model.select": "ctrl+/",
   "app.thinking.cycle": "ctrl+shift+/",
-  "app.model.cycleForward": [],
+  "app.model.cycleForward": "ctrl+alt+/",
+  "app.model.cycleBackward": "shift+ctrl+p",
   "app.session.togglePath": "alt+p",
   "app.models.toggleProvider": "alt+p"
 }

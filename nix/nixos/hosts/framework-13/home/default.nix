@@ -97,6 +97,8 @@
     home.sessionVariables = {
       # Disable Pi's startup version check and update notice.
       PI_SKIP_VERSION_CHECK = "1";
+      # Show provider/model in the minimal-footer so the active account is visible.
+      PI_MINIMAL_FOOTER_SHOW_PROVIDER = "1";
       # Allow all GTK apps to find the xfsettingsd GTK sync module so they
       # don't emit "Failed to load module xfsettingsd-gtk-settings-sync" warnings
       # when xfsettingsd broadcasts the Gtk/Modules XSetting.
