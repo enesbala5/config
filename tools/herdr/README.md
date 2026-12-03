@@ -43,8 +43,8 @@ mods and the T3 worktrees layout: `desktop.nix` copies mods from
 `herdr-t3-worktrees/mods/` and symlinks
 `~/.config/herdr-app/layouts/herdr-t3-worktrees.{json,svg}` from it. The
 gallery repo's `keys.json` is only a shareable snippet; this repo's
-`desktop/keys.json` is the full personal keymap and binds the picker as
-`mod.open:t3-picker` so it matches the published, renamed mod.
+`desktop/keys.json` is the full personal keymap and binds the gallery's
+`t3-picker` (Go to) and `t3-palette` (commands).
 
 The rebuild script runs `git submodule update --init --recursive` first, so a
 rebuild uses the exact revision recorded here. To pull the newest published
@@ -66,17 +66,19 @@ on) `desktop/keys.json` plus the Cursor desktop bridge
 `~/.config/herdr` or `~/.config/herdr-app`, because those apps write their
 own state there (`plugins.json`, sockets, logs, `session.json`, mods).
 When desktop is on, the Herdr Desktop launcher wraps `herdr-app` so it
-re-copies every folder under `desktop/mods/` into
+re-copies every folder under `herdr-t3-worktrees/mods/` into
 `~/.config/herdr-app/mods/<name>/` after start (Herdr restores shipped
 mods every launch).
 
-The desktop Go to picker (Ctrl+P / Ctrl+Alt+P) uses the same session-title
-cleanup as the Agents pane. Named tabs keep their names; unnamed tabs show
-session titles with the tab number and program underneath. Search matches
-session titles as well as spaces, tab names and programs. The Agents pane
-publishes its state timestamps in shared `agents.changed`, so both views show
-the same elapsed time. The picker still selects tabs and shows sub-agent counts.
-Run its regression tests with `node --test tools/herdr/desktop/tests/picker.test.mjs`.
+The desktop Go to picker (Ctrl+Shift+P / Ctrl+Alt+P) shows agent tabs first, ordered
+by status (needs you, finished, working, idle) and then by the latest state
+change from the Agents pane. Other tabs, spaces and creation actions follow.
+Named tabs keep their names; unnamed tabs show session titles. Agent rows keep
+their program, state age and sub-agent count, and use the same workspace icon
+as the Spaces sidebar. Search matches titles, workspace names, programs and
+status labels. Ctrl+P opens the command palette, which shares the picker’s
+translucent frame, search bar, row styles and keyboard hints. Run
+`node --test tools/herdr/desktop/tests/picker.test.mjs`.
 
 ### Desktop project icons
 
@@ -222,8 +224,8 @@ hosts that need headless terminals. `hc` starts and supervises the core with
 transient systemd units, so no service is declared. `modules.home.herdr.desktop.enable`
 implies core, installs the desktop app, and symlinks `desktop/keys.json`. Those keys mirror the TUI's prefix-free
 chords: Ctrl+T / Ctrl+W for new / close tab, Ctrl+Tab family for tab
-cycling, Ctrl+B to toggle the sidebar, Ctrl+P / Ctrl+Alt+P for the picker,
-Ctrl+Shift+P for the command palette. Ctrl+Alt+Up / Down use
+cycling, Ctrl+B to toggle the sidebar, Ctrl+Shift+P / Ctrl+Alt+P for Go to,
+Ctrl+P for the command palette. Ctrl+Alt+Up / Down use
 `layout-controls.top` / `layout-controls.bottom` in the t3 layouts: scroll
 Herdr's active terminal to the start / end and forward the same key to its
 program. Forwarding uses native in-process `send:` actions, not an `hc`
