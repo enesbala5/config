@@ -1,7 +1,10 @@
 import { homedir } from "node:os";
 import { sep } from "node:path";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { HStack, isViewportTUI, truncateToWidth, visibleWidth, VStack, type Component } from "@earendil-works/pi-tui";
+import {
+	HStack, isViewportTUI, mixColors, rgbColor, truncateToWidth, visibleWidth, VStack,
+	type Color, type Component, type TerminalColors,
+} from "@earendil-works/pi-tui";
 
 export const ICONMARK = [
 	"                             *****",
@@ -53,12 +56,28 @@ export function shortenPath(cwd: string, home = homedir()): string {
 	return cwd.startsWith(prefix) ? `~${sep}${cwd.slice(prefix.length)}` : cwd;
 }
 
+export function modeBadge(mode: string | undefined, theme: Pick<Theme, "colors" | "style">,
+	background?: Color): string | undefined {
+	const badge = mode === "plan" ? { icon: "≡", fg: "warning" } as const
+		: mode === "ask" ? { icon: "⁇", fg: "accent" } as const : undefined;
+	if (!badge) return undefined;
+	// Terminals have no alpha: composite the badge color onto the default background.
+	const bg = background && mixColors(background, theme.colors[badge.fg], 0.05, "srgb");
+	return theme.style(` ${badge.icon} ${mode} `, { fg: badge.fg, bg });
+}
+
 export function headerLine(width: number, path: string, branch: string | null | undefined, mode: string | undefined,
-	percent: number | null | undefined, window: number | undefined, theme: Pick<Theme, "fg">): string {
+	percent: number | null | undefined, window: number | undefined, theme: Pick<Theme, "fg">, progress?: string): string {
 	const size = window ? ` / ${window >= 1000 ? `${+(window / 1000).toFixed(1)}k` : window}` : "";
 	const used = percent == null ? "—" : `${Math.round(percent)}%`;
-	const left = (branch ? theme.fg("muted", `${branch} `) : "") + theme.fg("text", path) + (mode ? `  ${mode}` : "");
+	let left = (branch ? theme.fg("muted", `${branch} `) : "") + theme.fg("text", path);
 	const right = theme.fg("muted", "context ") + theme.fg("text", used) + theme.fg("muted", size);
+	const room = width - visibleWidth(right) - 1;
+	if (mode && visibleWidth(mode) <= room) {
+		const pathRoom = room - visibleWidth(mode) - 1;
+		left = (pathRoom > 0 && left ? `${truncateToWidth(left, pathRoom)} ` : "") + mode;
+	}
+	if (progress && visibleWidth(left) + 1 + visibleWidth(progress) <= room) left += ` ${progress}`;
 	return cornerLine(width, left, right);
 }
 
@@ -91,12 +110,26 @@ export function mountMinimalChrome(ctx: ExtensionContext): {
 	ctx.ui.setFooter((tui, theme, git) => {
 		requestRender = () => tui.requestRender();
 		const unwatch = git.onBranchChange(requestRender);
+		let background: Color | undefined;
+		let disposed = false;
+		const readBackground = () => {
+			const apply = ({ background: rgb }: TerminalColors) => {
+				if (!rgb || disposed) return;
+				background = rgbColor(rgb.r, rgb.g, rgb.b);
+				requestRender();
+			};
+			void tui.queryTerminalColors({ timeoutMs: 100, onLateReply: apply }).then(apply, () => {});
+		};
+		readBackground();
+		const unwatchColors = tui.onTerminalColorSchemeChange(readBackground);
 		const header: Component = {
 			invalidate() {},
 			render(width) {
 				const usage = ctx.getContextUsage();
-				return [headerLine(width, path, git.getGitBranch(), git.getExtensionStatuses().get("modes"),
-					usage?.percent, usage?.contextWindow ?? ctx.model?.contextWindow, theme), ""];
+				const statuses = git.getExtensionStatuses();
+				const badge = modeBadge(statuses.get("modes"), ctx.ui.theme, background);
+				return [headerLine(width, path, git.getGitBranch(), badge,
+					usage?.percent, usage?.contextWindow ?? ctx.model?.contextWindow, theme, statuses.get("modes-progress")), ""];
 			},
 		};
 
@@ -133,7 +166,7 @@ export function mountMinimalChrome(ctx: ExtensionContext): {
 
 		return {
 			invalidate() {}, render: () => [],
-			dispose() { unwatch(); resetLayout(); },
+			dispose() { disposed = true; unwatchColors(); unwatch(); resetLayout(); },
 		};
 	});
 	return {

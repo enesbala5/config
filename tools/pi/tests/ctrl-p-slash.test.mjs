@@ -39,11 +39,15 @@ const hooks = registerHooks({
 	},
 });
 const { default: extension, SlashEditor, BUILTIN_COMMANDS, inlineSlashProvider, mcpMentions, expandMcpMentions } = await import(extensionUrl);
-const { composerRule, headerLine, ICONMARK, mountMinimalChrome, shortenPath, quietMcpAnnouncements } = await import("../agent/ui/minimal.ts");
-const { CombinedAutocompleteProvider, ScrollView, setKeybindings, visibleWidth, VStack } = await import("@earendil-works/pi-tui");
+const { composerRule, headerLine, ICONMARK, modeBadge, mountMinimalChrome, shortenPath, quietMcpAnnouncements } = await import("../agent/ui/minimal.ts");
+const { default: compactTools } = await import("../agent/extensions/compact-tools.ts");
+const { CombinedAutocompleteProvider, ScrollView, rgbColor, setKeybindings, stripTerminalSequences, visibleWidth, VStack } = await import("@earendil-works/pi-tui");
 const { renderLayoutFrame } = await import(packagePath("pi-tui", "dist/layout.js"));
 const { KeybindingsManager } = await import(packagePath("pi-coding-agent", "dist/core/keybindings.js"));
-const { InteractiveMode } = await import("@earendil-works/pi-coding-agent");
+const { createBashToolDefinition, InteractiveMode } = await import("@earendil-works/pi-coding-agent");
+const { ToolExecutionComponent } = await import(packagePath("pi-coding-agent", "dist/modes/interactive/components/tool-execution.js"));
+const { initTheme, loadThemeFromPath } = await import(packagePath("pi-coding-agent", "dist/modes/interactive/theme/theme.js"));
+initTheme("dark");
 const { BUILTIN_SLASH_COMMANDS } = await import(packagePath("pi-coding-agent", "dist/core/slash-commands.js"));
 hooks.deregister();
 
@@ -55,6 +59,59 @@ const resources = [
 	{ name: "skill:testing", source: "skill" },
 ];
 const commands = [...BUILTIN_SLASH_COMMANDS, ...resources];
+test("tool rows show a header and at most two output lines, and expand with native bash output", () => {
+	let resolveRenderer;
+	compactTools({ registerToolRenderer(resolve) { resolveRenderer = resolve; } });
+	const bash = createBashToolDefinition(process.cwd());
+	const args = { command: "printf 世界\nprintf second\nprintf third" };
+	const row = new ToolExecutionComponent("bash", "test-bash", args, {}, resolveRenderer("bash", () => bash), { requestRender() {} }, process.cwd());
+	const lines = (width) => row.render(width).map((line) => stripTerminalSequences(line).trim()).filter(Boolean);
+	row.markExecutionStarted();
+	assert.match(lines(80)[0], /bash running/);
+
+	const result = { content: [{ type: "text", text: "hidden log line\nfirst log line\nsecond log line\n" }], isError: true, durationMs: 3000 };
+	row.updateResult(result, true);
+	try {
+		row.setExpanded(true);
+		assert.ok(lines(80).includes("second log line"));
+		row.setExpanded(false);
+	} finally {
+		row.updateResult(result); // Also ends the native timer after collapsing mid-run.
+	}
+	assert.deepEqual(lines(80), ["bash failed · printf 世界 printf second printf third", "… first log line", "second log line"]);
+	assert.equal(lines(18).length, 3);
+	assert.ok(row.render(18).every((line) => visibleWidth(line) <= 18));
+
+	row.setExpanded(true);
+	assert.ok(lines(80).includes("printf second"));
+	assert.ok(lines(80).includes("hidden log line"));
+	assert.ok(lines(80).includes("second log line"));
+	assert.ok(lines(80).includes("Took 3.0s"));
+	row.setExpanded(false);
+	assert.equal(lines(80).length, 3);
+});
+
+test("unregistered MCP tools can still expand to multiline output", () => {
+	let resolveRenderer;
+	compactTools({ registerToolRenderer(resolve) { resolveRenderer = resolve; } });
+	const name = "mcp__example__lookup";
+	const row = new ToolExecutionComponent(name, "test-mcp", { id: 1 }, {}, resolveRenderer(name, () => undefined), { requestRender() {} }, process.cwd());
+	row.updateResult({ content: [{ type: "text", text: "line one\nline two" }] });
+	const lines = () => row.render(80).map((line) => stripTerminalSequences(line).trim()).filter(Boolean);
+	assert.deepEqual(lines(), ["example/lookup", "line one", "line two"]);
+	assert.equal(row.handleMouse({ type: "click", button: "left", x: 1, y: 1, width: 80, height: 4 })?.handled, true);
+	assert.ok(lines().includes('"id": 1'));
+	assert.ok(lines().includes("line one"));
+	assert.ok(lines().includes("line two"));
+});
+
+test("Pi loads both Circus palettes", () => {
+	for (const [name, appearance] of [["circus", "dark"], ["circus-light", "light"]]) {
+		const path = fileURLToPath(new URL(`../agent/themes/${name}.json`, import.meta.url));
+		assert.equal(loadThemeFromPath(path).appearance, appearance);
+	}
+});
+
 const tick = () => new Promise(setImmediate);
 async function waitFor(predicate) {
 	for (let i = 0; i < 100; i++) {
@@ -420,6 +477,27 @@ test("header shows branch first and highlights the path and context percentage a
 	assert.equal(actual, `main ${bright("~/config")}${" ".repeat(29)}context ${bright("24%")} / 272k`);
 });
 
+test("mode badges use distinct theme colors and a 5% tint; normal has no badge", () => {
+	const colors = loadThemeFromPath(fileURLToPath(new URL("../agent/themes/circus.json", import.meta.url)), "truecolor");
+	const background = rgbColor(25, 25, 25);
+	const badge = modeBadge("plan", colors, background);
+	const ask = modeBadge("ask", colors, background);
+	assert.equal(stripTerminalSequences(badge), " ≡ plan ");
+	assert.equal(stripTerminalSequences(ask), " ⁇ ask ");
+	assert.ok(badge.includes(colors.getFgAnsi("warning")));
+	assert.ok(ask.includes(colors.getFgAnsi("accent")));
+	assert.notEqual(colors.getFgAnsi("warning"), colors.getFgAnsi("accent"));
+	assert.ok(badge.includes("\x1b[48;2;34;33;29m"));
+	assert.ok(ask.includes("\x1b[48;2;33;31;35m"));
+	assert.ok(!modeBadge("plan", colors).includes("\x1b[48;"));
+	assert.equal(modeBadge("normal", colors, background), undefined);
+	assert.equal(modeBadge(undefined, colors, background), undefined);
+	const line = headerLine(36, "~/very/long/project/path", "long-branch", badge, 2, 128000, colors, "📋 1/2");
+	assert.equal(visibleWidth(line), 36);
+	assert.ok(line.includes(badge));
+	assert.ok(line.includes("context "));
+});
+
 test("composer rule is gray regardless of editor focus", () => {
 	const fg = (color, text) => ({ borderMuted: "\x1b[90m", text: "\x1b[97m", accent: "\x1b[35m" }[color] ?? "") + text + "\x1b[39m";
 	const bold = (text) => `\x1b[1m${text}\x1b[22m`;
@@ -444,6 +522,8 @@ test("startup iconmark is centered in the empty space between the header and doc
 		[Symbol.for("@earendil-works/pi-tui/viewport")]: true,
 		layoutRoot: new VStack([transcript, dock]),
 		setLayoutRoot(root) { this.layoutRoot = root; },
+		queryTerminalColors: async () => ({}),
+		onTerminalColorSchemeChange: () => () => {},
 		requestRender() {},
 	};
 	const git = { onBranchChange: () => () => {}, getGitBranch: () => null, getExtensionStatuses: () => new Map() };

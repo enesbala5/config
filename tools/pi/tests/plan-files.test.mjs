@@ -65,13 +65,14 @@ async function fixture(t, { agents, misc = false, subdir, answer } = {}) {
 	extension(pi);
 
 	const notifications = [];
+	const statuses = new Map();
 	const ctx = {
 		mode: 'tui',
 		cwd,
 		hasUI: true,
 		ui: {
 			notify: (message, level) => notifications.push({ message, level }),
-			setStatus() {},
+			setStatus: (key, value) => statuses.set(key, value),
 			setWidget() {},
 			select: async (message, options) =>
 				answer ? answer(message, options) : options[0],
@@ -82,7 +83,7 @@ async function fixture(t, { agents, misc = false, subdir, answer } = {}) {
 	};
 
 	await commands.plan.handler('', ctx);
-	return { root, cwd, ctx, handlers, commands, notifications };
+	return { root, cwd, ctx, handlers, commands, notifications, statuses };
 }
 
 const stayInPlanMode = (message, options) =>
@@ -119,6 +120,15 @@ test('slugifyPlanName and renderPlanMarkdown produce a readable plan file', () =
 	assert.match(markdown, /- \[x\] 1\. Fix it/);
 	assert.match(markdown, /- \[ \] 2\. Test it/);
 	assert.match(markdown, /## Plan\n\nPlan:\n1\. Fix it/);
+});
+
+test('plan and ask publish badge statuses; normal clears the status', async (t) => {
+	const { ctx, commands, statuses } = await fixture(t);
+	assert.equal(statuses.get('modes'), 'plan');
+	await commands.mode.handler('ask', ctx);
+	assert.equal(statuses.get('modes'), 'ask');
+	await commands.mode.handler('normal', ctx);
+	assert.equal(statuses.get('modes'), undefined);
 });
 
 test('plan mode creates misc/plans after confirmation and saves the plan', async (t) => {

@@ -117,12 +117,6 @@ Approach:
 	},
 };
 
-const MODE_STATUS: Record<ModeName, string | undefined> = {
-	normal: undefined,
-	plan: "⏸ plan",
-	ask: "? ask",
-};
-
 interface ModesState {
 	mode: ModeName;
 	executing: boolean;
@@ -374,17 +368,10 @@ export default function modesExtension(pi: ExtensionAPI): void {
 	}
 
 	function updateStatus(ctx: ExtensionContext): void {
+		ctx.ui.setStatus("modes", mode === "normal" ? undefined : mode);
 		if (executing && todoItems.length > 0) {
 			const completed = todoItems.filter((t) => t.completed).length;
-			ctx.ui.setStatus("modes", ctx.ui.theme.fg("accent", `📋 ${completed}/${todoItems.length}`));
-		} else if (MODE_STATUS[mode]) {
-			const color = mode === "plan" ? "warning" : "accent";
-			ctx.ui.setStatus("modes", ctx.ui.theme.fg(color, MODE_STATUS[mode] as string));
-		} else {
-			ctx.ui.setStatus("modes", undefined);
-		}
-
-		if (executing && todoItems.length > 0) {
+			ctx.ui.setStatus("modes-progress", ctx.ui.theme.fg("accent", `📋 ${completed}/${todoItems.length}`));
 			const lines = todoItems.map((item) => {
 				if (item.completed) {
 					return ctx.ui.theme.fg("success", "☑ ") + ctx.ui.theme.fg("muted", ctx.ui.theme.strikethrough(item.text));
@@ -393,6 +380,7 @@ export default function modesExtension(pi: ExtensionAPI): void {
 			});
 			ctx.ui.setWidget("modes-todos", lines);
 		} else {
+			ctx.ui.setStatus("modes-progress", undefined);
 			ctx.ui.setWidget("modes-todos", undefined);
 		}
 	}
