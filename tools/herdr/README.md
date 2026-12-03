@@ -18,6 +18,7 @@ tools/herdr/
 │       ├── layout-controls/           # sidebar modes, side pane, footer and scroll controls
 │       ├── picker/                    # Go to: session titles, icons, status and shared state age
 │       └── spaces-with-worktrees/     # spaces list with nested git worktrees
+├── herdr-t3-worktrees/              # published desktop layout and mods (submodule)
 ├── integrations/
 │   └── cursor/                     # Cursor → herdr-core OSC 7501 bridge
 │       ├── desktop-status.sh       # ~/.cursor/herdr-desktop-status.sh
@@ -36,11 +37,11 @@ tools/herdr/
 
 ## Published layout (submodule)
 
-`herdr-t3-worktrees/` at the repo root is a git submodule pointing at the
+`tools/herdr/herdr-t3-worktrees/` is a git submodule pointing at the
 public [enesbala5/herdr-t3-worktrees](https://github.com/enesbala5/herdr-t3-worktrees)
 repo (topic `herdr-layout`). It is the single source of truth for the desktop
 mods and the T3 worktrees layout: `desktop.nix` copies mods from
-`herdr-t3-worktrees/mods/` and symlinks
+`tools/herdr/herdr-t3-worktrees/mods/` and symlinks
 `~/.config/herdr-app/layouts/herdr-t3-worktrees.{json,svg}` from it. The
 gallery repo's `keys.json` is only a shareable snippet; this repo's
 `desktop/keys.json` is the full personal keymap and binds the gallery's
@@ -51,8 +52,8 @@ rebuild uses the exact revision recorded here. To pull the newest published
 gallery revision into this config:
 
 ```sh
-git -C ~/config submodule update --remote herdr-t3-worktrees
-git -C ~/config add herdr-t3-worktrees
+git -C ~/config submodule update --remote tools/herdr/herdr-t3-worktrees
+git -C ~/config add tools/herdr/herdr-t3-worktrees
 ```
 
 Then commit the pointer change with the rest of your config work. The older
@@ -66,7 +67,7 @@ on) `desktop/keys.json` plus the Cursor desktop bridge
 `~/.config/herdr` or `~/.config/herdr-app`, because those apps write their
 own state there (`plugins.json`, sockets, logs, `session.json`, mods).
 When desktop is on, the Herdr Desktop launcher wraps `herdr-app` so it
-re-copies every folder under `herdr-t3-worktrees/mods/` into
+re-copies every folder under `tools/herdr/herdr-t3-worktrees/mods/` into
 `~/.config/herdr-app/mods/<name>/` after start (Herdr restores shipped
 mods every launch).
 

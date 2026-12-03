@@ -117,8 +117,8 @@ fi
 # Materialize pinned submodules (including the published Herdr gallery repo)
 # so a rebuild always uses the code this config revision records. Advancing a
 # submodule to the newest published revision is a separate, deliberate step:
-#   git -C ~/config submodule update --remote herdr-t3-worktrees
-#   git -C ~/config add herdr-t3-worktrees
+#   git -C ~/config submodule update --remote tools/herdr/herdr-t3-worktrees
+#   git -C ~/config add tools/herdr/herdr-t3-worktrees
 if [ "$HAS_GIT" = true ]; then
     echo "--------------------------------------"
     echo "Updating submodules..."

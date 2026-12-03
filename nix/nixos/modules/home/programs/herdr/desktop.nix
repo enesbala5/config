@@ -14,7 +14,7 @@ let
   # of truth for the desktop mods and the T3 worktrees layout. A submodule
   # update followed by a rebuild picks up published changes without copying
   # files into this repo a second time.
-  gallerySrc = "${data.configDirectory}/herdr-t3-worktrees";
+  gallerySrc = "${data.configDirectory}/tools/herdr/herdr-t3-worktrees";
   desktopModsSrc = "${gallerySrc}/mods";
   # herdr-app's shipped SVG often fails to show in launchers; reuse the
   # GPUI artwork (same brand mark) under the herdr-app icon name, with the

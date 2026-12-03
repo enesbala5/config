@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const mods = new URL('../../../../herdr-t3-worktrees/mods/', import.meta.url);
+const mods = new URL('../../herdr-t3-worktrees/mods/', import.meta.url);
 const source = readFileSync(new URL('t3-picker/main.js', mods), 'utf8');
 const uiSource = readFileSync(new URL('t3-picker/palette-ui.js', mods), 'utf8');
 const paletteSource = readFileSync(new URL('t3-palette/main.js', mods), 'utf8');
