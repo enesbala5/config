@@ -172,17 +172,9 @@
           source = config.lib.file.mkOutOfStoreSymlink "${data.configDirectory}/tools/pi/agent/extensions/rewind.ts";
         };
 
-        # Ctrl+P inserts "/" into the prompt instead of cycling models.
+        # Inline slash commands and the minimal Pi layout share one editor.
         ".pi/agent/extensions/ctrl-p-slash.ts" = {
           source = config.lib.file.mkOutOfStoreSymlink "${data.configDirectory}/tools/pi/agent/extensions/ctrl-p-slash.ts";
-        };
-
-        # Ctrl+Shift+\ toggles the pi-sidebar-tui sidebar. The package hardcodes
-        # Ctrl+Shift+T; extension shortcuts cannot be remapped via
-        # keybindings.json, so this adds a second binding that re-dispatches
-        # the package's own /sidebar-tui command.
-        ".pi/agent/extensions/sidebar-toggle.ts" = {
-          source = config.lib.file.mkOutOfStoreSymlink "${data.configDirectory}/tools/pi/agent/extensions/sidebar-toggle.ts";
         };
 
         # Reports the pi session name to Herdr as the pane's agent title, which

@@ -14,10 +14,8 @@
   ],
   "hideThinkingBlock": true,
   "quietStartup": true,
-  "packages": [
-    "npm:@ogulcancelik/pi-minimal-footer",
-    "npm:pi-sidebar-tui"
-  ],
+  "tuiMode": "fullscreen",
+  "packages": [],
   "prompts": [
     "~/config/tools/pi/agent/prompts",
     "private-prompts"

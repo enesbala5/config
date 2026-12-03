@@ -39,7 +39,8 @@ const hooks = registerHooks({
 	},
 });
 const { default: extension, SlashEditor, BUILTIN_COMMANDS, inlineSlashProvider, mcpMentions, expandMcpMentions } = await import(extensionUrl);
-const { CombinedAutocompleteProvider, setKeybindings } = await import("@earendil-works/pi-tui");
+const { composerRule, headerLine, shortenPath, quietMcpAnnouncements } = await import("../agent/ui/minimal.ts");
+const { CombinedAutocompleteProvider, setKeybindings, visibleWidth } = await import("@earendil-works/pi-tui");
 const { KeybindingsManager } = await import(packagePath("pi-coding-agent", "dist/core/keybindings.js"));
 const { InteractiveMode } = await import("@earendil-works/pi-coding-agent");
 const { BUILTIN_SLASH_COMMANDS } = await import(packagePath("pi-coding-agent", "dist/core/slash-commands.js"));
@@ -70,6 +71,7 @@ function fixture(options = {}) {
 	const editor = new SlashEditor(tui, theme, kb, {
 		getCommands: () => resources,
 		getMcpMentions: options.getMcpMentions,
+		getComposerStatus: options.getComposerStatus,
 		isActive: () => active,
 		onError: (message) => errors.push(message),
 	});
@@ -390,6 +392,57 @@ test("disableSubmit prevents command execution", async () => {
 	assert.equal(f.editor.getText(), "Draft /model ");
 });
 
+test("composer rule keeps model and effort at the end and fits wide text on narrow terminals", () => {
+	const colors = { fg: (_color, text) => text, bold: plain };
+	assert.equal(composerRule(24, "sol", "high", 0, plain, colors), `${"─".repeat(10)} sol > high ──`);
+	assert.match(composerRule(30, "モデル超長い名前", "high", 3, plain, colors), /^ ↓3 .* > high ──$/);
+	for (let width = 0; width < 60; width++) {
+		assert.equal(visibleWidth(composerRule(width, "モデル🚀超長い名前", "high", 3, plain, colors)), width);
+		assert.equal(visibleWidth(headerLine(width, "~/デモ", "main", undefined, 2, 128000, colors)), width);
+	}
+});
+
+test("header shows branch first and highlights the path and context percentage alike", () => {
+	assert.equal(shortenPath("/home/e/config/transcript", "/home/e"), "~/config/transcript");
+	assert.equal(shortenPath("/home/e", "/home/e"), "~");
+	assert.equal(shortenPath("/home/example/config", "/home/e"), "/home/example/config");
+	const bright = (text) => `\x1b[97m${text}\x1b[39m`;
+	const colors = { fg: (color, text) => color === "text" ? bright(text) : text };
+	const actual = headerLine(60, "~/config", "main", undefined, 24.2, 272000, colors);
+	assert.ok(actual.startsWith(`main ${bright("~/config")}`));
+	assert.equal(actual, `main ${bright("~/config")}${" ".repeat(30)}context ${bright("24%")} / 272k`);
+});
+
+test("composer mutes only the rule when focus leaves the editor", () => {
+	const fg = (color, text) => ({ borderMuted: "\x1b[90m", text: "\x1b[97m", accent: "\x1b[35m" }[color] ?? "") + text + "\x1b[39m";
+	const bold = (text) => `\x1b[1m${text}\x1b[22m`;
+	const { editor } = fixture({ getComposerStatus: () => ({ model: "sol", effort: "high", theme: { fg, bold } }) });
+	editor.focused = true;
+	const focused = editor.render(40)[2];
+	editor.focused = false;
+	const unfocused = editor.render(40)[2];
+	assert.ok(focused.startsWith("─"));
+	assert.ok(unfocused.startsWith("\x1b[90m─"));
+	for (const line of [focused, unfocused]) {
+		assert.ok(line.includes(bold(fg("text", "sol"))));
+		assert.ok(line.includes(bold(fg("accent", "high"))));
+	}
+});
+
+test("unsolicited MCP notices are quiet but user-requested output and errors stay visible", () => {
+	const messages = [];
+	const ui = { notify: (...args) => messages.push(args) };
+	const original = ui.notify;
+	const restore = quietMcpAnnouncements(ui);
+	ui.notify("MCP servers need attention:\n  Example: needs-auth\nRun /mcp to fix.", "warning");
+	ui.notify("MCP servers are still connecting; their tools become available once connected.", "info");
+	ui.notify("MCP failed to load: offline", "error");
+	ui.notify("Reconnected to MCP server Example.", "info");
+	assert.deepEqual(messages, [["MCP failed to load: offline", "error"], ["Reconnected to MCP server Example.", "info"]]);
+	restore();
+	assert.equal(ui.notify, original);
+});
+
 const servers = [
 	{ name: "Polar", namespace: "mcp__Polar", description: "Polar billing" },
 	{ name: "axiom", namespace: "mcp__axiom", description: "Query logs" },
@@ -411,14 +464,18 @@ test("MCP registry deduplicates namespaces, preserves aliases and excludes hidde
 	]);
 });
 
-test("MCP suggestions match bare and namespaced prefixes, standalone and inline", async () => {
+test("MCP suggestions only appear after an explicit /mcp: prefix", async () => {
 	const provider = inlineSlashProvider(new CombinedAutocompleteProvider(commands, tmpdir()), undefined, () => servers);
 	for (const prefix of ["", "Draft ", "Earlier\nUse "]) {
-		for (const query of ["/", "/Po", "/po", "/mcp:", "/mcp:Po"]) {
+		for (const query of ["/", "/Po", "/po", "/mcp", "/mcp:", "/MCP:po"]) {
 			const lines = `${prefix}${query}`.split("\n");
 			const line = lines.length - 1, col = lines[line].length;
 			const result = await provider.getSuggestions(lines, line, col, completionOptions());
-			const item = result.items.find((item) => item.value === "mcp:Polar");
+			const item = result?.items.find((item) => item.value === "mcp:Polar");
+			if (!query.includes(":")) {
+				assert.equal(item, undefined, `${prefix}${query}`);
+				continue;
+			}
 			assert.ok(item, `${prefix}${query}`);
 			assert.equal(item.label, "mcp:Polar");
 			assert.equal(item.description, "MCP · Polar billing");
@@ -431,11 +488,13 @@ test("MCP suggestions match bare and namespaced prefixes, standalone and inline"
 test("MCP completion uses the live registry on every query", async () => {
 	let live = [];
 	const provider = inlineSlashProvider(new CombinedAutocompleteProvider([], tmpdir()), undefined, () => live);
-	assert.equal(await provider.getSuggestions(["/Po"], 0, 3, completionOptions()), null);
+	const query = "/mcp:Po";
+	const suggest = () => provider.getSuggestions([query], 0, query.length, completionOptions());
+	assert.equal(await suggest(), null);
 	live = servers;
-	assert.equal((await provider.getSuggestions(["/Po"], 0, 3, completionOptions())).items[0].value, "mcp:Polar");
+	assert.equal((await suggest()).items[0].value, "mcp:Polar");
 	live = [];
-	assert.equal(await provider.getSuggestions(["/Po"], 0, 3, completionOptions()), null);
+	assert.equal(await suggest(), null);
 });
 
 test("MCP entries never hijack arguments, paths, URLs or forced file completion", async () => {
@@ -445,18 +504,18 @@ test("MCP entries never hijack arguments, paths, URLs or forced file completion"
 		applyCompletion() {},
 	};
 	const provider = inlineSlashProvider(base, undefined, () => servers);
-	for (const text of ["/model /Po", "/tmp/Po", "https://host/Po", "word/Po"]) {
+	for (const text of ["/model /mcp:Po", "/tmp/mcp:Po", "https://host/mcp:Po", "word/mcp:Po"]) {
 		assert.equal(await provider.getSuggestions([text], 0, text.length, completionOptions()), null, text);
 	}
-	assert.equal(await provider.getSuggestions(["/Po"], 0, 3, { ...completionOptions(), force: true }), null);
-	assert.equal(await provider.getSuggestions(["/Po"], 0, 3, { signal: AbortSignal.abort() }), null);
+	assert.equal(await provider.getSuggestions(["/mcp:Po"], 0, 7, { ...completionOptions(), force: true }), null);
+	assert.equal(await provider.getSuggestions(["/mcp:Po"], 0, 7, { signal: AbortSignal.abort() }), null);
 });
 
 for (const key of ["\r", "\t"]) {
 	test(`MCP acceptance is insert-only with ${key === "\r" ? "Enter" : "Tab"}`, async () => {
 		for (const prefix of ["", "Draft ", "First line\nUse "]) {
 			const f = fixture({ getMcpMentions: () => servers });
-			await suggest(f.editor, `${prefix}/Po`);
+			await suggest(f.editor, `${prefix}/mcp:Po`);
 			f.editor.handleInput(key);
 			assert.equal(f.editor.getText(), `${prefix}/mcp:Polar `);
 			assert.deepEqual(f.submitted, []);
@@ -489,7 +548,11 @@ test("extension loads only in TUI and reinitializes its lifetime on reload", asy
 	const handlers = {};
 	extension({ on: (name, handler) => { handlers[name] = handler; }, getCommands: () => resources });
 	let factory;
-	const ctx = { mode: "rpc", ui: { setEditorComponent(value) { factory = value; } } };
+	const ctx = { mode: "rpc", cwd: tmpdir(), sessionManager: { getBranch: () => [] }, ui: {
+		setEditorComponent(value) { factory = value; },
+		setFooter() {},
+		notify() {},
+	} };
 	handlers.session_start({}, ctx);
 	assert.equal(factory, undefined);
 	ctx.mode = "tui";

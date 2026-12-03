@@ -4,8 +4,10 @@ import {
 	type ExtensionAPI,
 	type KeybindingsManager,
 	type SlashCommandInfo,
+	type Theme,
 	type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
+import { composerRule, mountMinimalChrome } from "../ui/minimal.ts";
 import { fuzzyFilter, type AutocompleteItem, type AutocompleteProvider, type EditorTheme, type TUI } from "@earendil-works/pi-tui";
 
 // Pi's getCommands() lists extensions, prompts and skills, but not built-ins.
@@ -71,11 +73,10 @@ export function inlineSlashProvider(
 			let result = inline && match
 				? await current.getSuggestions([match[1]], 0, match[1].length, { ...options, force: false })
 				: await current.getSuggestions(lines, line, col, options);
-			if (match && (inline || atStart) && !options.force && !options.signal.aborted) {
-				const query = match[1].slice(1);
-				const servers = getMcpMentions();
-				const matches = fuzzyFilter(servers, query, (server) =>
-					query.toLowerCase().startsWith("mcp:") ? `mcp:${server.name}` : server.name);
+			if (match && (inline || atStart) && !options.force && !options.signal.aborted
+				&& match[1].toLowerCase().startsWith("/mcp:")) {
+				const query = match[1].slice(5).toLowerCase();
+				const matches = fuzzyFilter(getMcpMentions(), query, (server) => server.name);
 				const items = matches.map((server) => {
 					const item = {
 						value: `mcp:${server.name}`,
@@ -85,21 +86,7 @@ export function inlineSlashProvider(
 					mcpItems.add(item);
 					return item;
 				});
-				if (items.length) {
-					const existing = result?.prefix === match[1] ? result.items : [];
-					// Bare server prefixes should beat unrelated fuzzy command matches
-					// (/Po must offer Polar before export), without hiding real commands.
-					const startsWithQuery = (item: AutocompleteItem) => {
-						const name = item.value.replace(/^(?:skill:|mcp:)/, "");
-						return name.toLowerCase().startsWith(query.toLowerCase())
-							|| item.value.toLowerCase().startsWith(query.toLowerCase());
-					};
-					const combined = [...existing, ...items];
-					result = {
-						prefix: match[1],
-						items: [...combined.filter(startsWithQuery), ...combined.filter((item) => !startsWithQuery(item))],
-					};
-				}
+				if (items.length) result = { prefix: match[1], items };
 			}
 			if (result && !options.signal.aborted && match && result.prefix === match[1] && (inline || (atStart && !options.force))) {
 				for (const item of result.items) {
@@ -138,6 +125,7 @@ export function inlineSlashProvider(
 interface SlashEditorOptions {
 	getCommands(): SlashCommandInfo[];
 	getMcpMentions?(): McpMention[];
+	getComposerStatus?(): { model: string; effort: string; theme: Pick<Theme, "fg" | "bold"> };
 	isActive(): boolean;
 	onError(message: string): void;
 }
@@ -155,6 +143,18 @@ export class SlashEditor extends CustomEditor {
 		super(tui, theme, kb);
 		this.slashOptions = options;
 		this.slashKeys = kb;
+	}
+
+	protected renderTopBorder(width: number, hiddenLines: number): string {
+		// Keep the native row for cursor and mouse hit-testing, but leave it blank.
+		return this.slashOptions.getComposerStatus && !hiddenLines ? "" : super.renderTopBorder(width, hiddenLines);
+	}
+
+	protected renderBottomBorder(width: number, hiddenLines: number): string {
+		const status = this.slashOptions.getComposerStatus?.();
+		if (!status) return super.renderBottomBorder(width, hiddenLines);
+		const border = this.focused ? this.borderColor : (text: string) => status.theme.fg("borderMuted", text);
+		return composerRule(width, status.model, status.effort, hiddenLines, border, status.theme);
 	}
 
 	setAutocompleteProvider(provider: AutocompleteProvider): void {
@@ -242,13 +242,27 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 		const text = expandMcpMentions(event.text, getMcpMentions());
 		if (text !== event.text) return { action: "transform", text, images: event.images };
 	});
-	pi.on("session_shutdown", () => { active = undefined; });
+	let chrome: ReturnType<typeof mountMinimalChrome> | undefined;
+	pi.on("session_shutdown", () => {
+		active = undefined;
+		chrome?.dispose();
+		chrome = undefined;
+	});
+	pi.on("session_tree", () => { chrome?.refreshEmpty(); });
+	pi.on("message_start", () => { chrome?.hideLogo(); });
+	pi.on("before_agent_start", () => { chrome?.hideLogo(); });
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		const token = active = {};
+		chrome = mountMinimalChrome(ctx);
 		ctx.ui.setEditorComponent((tui, theme, kb) => new SlashEditor(tui, theme, kb, {
 			getCommands: () => pi.getCommands(),
 			getMcpMentions,
+			getComposerStatus: () => ({
+				model: ctx.model?.id ?? "no model",
+				effort: ctx.model?.reasoning ? pi.getThinkingLevel() : "off",
+				theme: ctx.ui.theme,
+			}),
 			isActive: () => active === token,
 			onError: (message) => ctx.ui.notify(message, "error"),
 		}));

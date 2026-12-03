@@ -13,19 +13,19 @@ tools/pi/agent/
 ├── themes/                         # ~/.pi/agent/themes (symlinked, recursive)
 │   ├── circus.json
 │   └── circus-light.json
-└── extensions/
-    ├── attach-pasted-images.ts     # symlinked
-    ├── ctrl-p-slash.ts             # symlinked
-    ├── herdr-pi-title.ts           # symlinked; pi title -> Herdr pane title
-    ├── rewind.ts                   # symlinked
-    ├── sidebar-toggle.ts           # symlinked
-    └── modes/                      # symlinked, recursive
+├── extensions/
+│   ├── attach-pasted-images.ts     # symlinked
+│   ├── ctrl-p-slash.ts             # symlinked
+│   ├── herdr-pi-title.ts           # symlinked; pi title -> Herdr pane title
+│   ├── rewind.ts                   # symlinked
+│   └── modes/                      # symlinked, recursive
+└── ui/minimal.ts                   # imported by ctrl-p-slash.ts
 ```
 
 Home-manager (`nix/nixos/hosts/framework-13/home/default.nix`) symlinks
 `settings.json`, `keybindings.json`, `AGENTS.md`, `themes/`, and the local
 extensions into `~/.pi/agent`. It does **not** touch `auth.json`,
-`models-store.json`, `sessions/`, `sidebar-tui.json`, `trust.json`, or
+`models-store.json`, `sessions/`, `trust.json`, or
 `extensions/herdr-agent-state.ts`: pi and Herdr write those at runtime.
 
 `~/.pi/agent/models.json` is **generated**, not tracked. It is written from
@@ -115,30 +115,8 @@ For private templates shared with OpenCode, see the
 
 ## New-machine setup
 
-Only credentials and the npm packages need a first run; the config files
-arrive with `home-manager switch`.
-
-### Packages
-
-The npm packages are declared in `settings.json` under `packages`:
-
-```text
-@ogulcancelik/pi-minimal-footer   # minimal statusline
-pi-sidebar-tui                    # OpenCode-style sidebar panel
-```
-
-Pi installs missing declared packages automatically on first launch (network +
-`npm` from PATH). To reconcile or reinstall by hand:
-
-```sh
-pi install npm:@ogulcancelik/pi-minimal-footer
-pi install npm:pi-sidebar-tui
-
-pi list          # verify both are present
-```
-
-Prerequisites on the machine: `node` and `npm` (both provided by the Playwright
-home module, which is enabled on framework-13).
+The config files arrive with Home Manager. The layout uses local extensions and
+requires no npm packages.
 
 ### Credentials
 
@@ -180,8 +158,6 @@ and how to point another harness at the same endpoint:
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+Shift+\` | Toggle the sidebar (`sidebar-toggle.ts`) |
-| `Ctrl+Shift+T` | Toggle the sidebar (built into `pi-sidebar-tui`) |
 | `Ctrl+/` | Open the model selector (`keybindings.json`) |
 | `Ctrl+Shift+/` | Cycle thinking level (`keybindings.json`) |
 | `Shift+Tab` | Cycle normal → plan → ask mode (`modes/`) |
@@ -190,16 +166,25 @@ and how to point another harness at the same endpoint:
 | `Ctrl+Alt+Up` | Jump to the transcript start (`keybindings.json`; Herdr also scrolls its own viewport to the top) |
 | `Ctrl+Alt+Down` | Jump to the transcript end and follow new output (`keybindings.json`; Herdr also scrolls its own viewport to the bottom; `Ctrl+End` is unbound) |
 
-`sidebar-toggle.ts` exists because `pi-sidebar-tui` hardcodes `Ctrl+Shift+T` as
-an *extension* shortcut. Extension shortcuts are keyed by their literal key and
-`keybindings.json` only checks them for conflicts against built-in actions, so
-it cannot remap them. The extension instead reads the sidebar's persisted
-`enabled` state and re-dispatches the package's `/sidebar-tui on|off` command,
-leaving the package in charge of the toggle logic and compositor lifecycle.
-
 `Ctrl+P` is unbound in the main editor. Kitty encodes `Ctrl+/` and
 `Ctrl+Shift+/` separately so Pi can distinguish them from legacy `Ctrl+-`.
 Apply changes to `kitty.nix` with Home Manager and reload Kitty's configuration.
+
+## Minimal fullscreen layout
+
+The top bar shows the branch then the home-shortened working directory on the
+left, and context usage on the right. On an empty screen, `agent/ui/minimal.ts`
+shows a half-block rendering of `branding/iconmark/white.svg`, horizontally
+centered and above the midpoint of the transcript. The editor has one rule
+under the text with `model > effort` at its right end; the rule dims when the
+editor loses focus. The top scroll indicator
+still appears when a long draft has hidden lines. The terminal background and
+Pi's editing and model shortcuts are unchanged.
+
+Unsolicited MCP connection notices are hidden; `/mcp` and connected tools still
+work. Restart Pi to load the settings; the test command below also checks the
+composer widths and notice filter. The fixed header uses Pi 1.7's fullscreen
+layout; other renderers get a normal document header.
 
 ## Extensions
 
@@ -212,7 +197,6 @@ Apply changes to `kitty.nix` with Home Manager and reload Kitty's configuration.
   and checks below.
 - **rewind.ts** — `/rewind` picker over user messages; branches the session and
   optionally restores a `git stash create` checkpoint of the worktree.
-- **sidebar-toggle.ts** — `Ctrl+Shift+\` toggles the `pi-sidebar-tui` sidebar.
 - **modes/** — persistent normal/plan/ask mode system (custom prompts, tool
   restrictions, todo tracking); replaces the standalone plan-mode extension. It
   also writes every plan to a markdown file; see [Plan files](#plan-files).
@@ -273,11 +257,9 @@ either Enter or Tab. A subsequent explicit submission invokes them normally. Pi 
 `/skill:name` automatically at the start of a message; inline skill references
 are text for the model, not native command expansion.
 
-MCP servers appear as `/mcp:<server>` with an `MCP · <description>` hint. Type
-`/Po` or `/mcp:Po` to find `/mcp:Polar`, or `/axi` for `/mcp:axiom`. Matching
-is case-insensitive and works inline and on later lines too. Bare server prefixes
-rank ahead of unrelated fuzzy command matches; real command prefix matches
-retain priority. `/mcp` itself still opens Pi's built-in server manager.
+MCP suggestions only appear after typing `/mcp:` explicitly. Type `/mcp:Po`
+for `/mcp:Polar`; matching is case-insensitive and works inline. `/mcp` still
+opens Pi's built-in manager.
 
 On submission, recognized `/mcp:Polar` mentions become `MCP server Polar
 (namespace mcp__Polar)` in the model's input. They identify the requested server;
@@ -324,7 +306,6 @@ release. Rerun the suite after upgrading Pi.
 | `auth.json` | pi `/login` | Provider credentials |
 | `models-store.json` | pi | HTTP model-catalog cache |
 | `sessions/` | pi | Conversation history |
-| `sidebar-tui.json` | `pi-sidebar-tui` | Sidebar `enabled` / width / panel sizes |
 | `trust.json` | pi | Project-trust decisions |
 | `extensions/herdr-agent-state.ts` | Herdr | Herdr's state widget |
 | `npm/` | `pi install` | Managed npm package tree |
