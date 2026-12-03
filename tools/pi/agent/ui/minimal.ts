@@ -1,28 +1,28 @@
 import { homedir } from "node:os";
 import { sep } from "node:path";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { isViewportTUI, truncateToWidth, visibleWidth, VStack, type Component } from "@earendil-works/pi-tui";
+import { HStack, isViewportTUI, truncateToWidth, visibleWidth, VStack, type Component } from "@earendil-works/pi-tui";
 
-// Rasterized from branding/iconmark/white.svg at 44 × 26 pixels.
-// Half blocks pack two vertical pixels into each terminal cell.
 export const ICONMARK = [
-	"                   ▄▄██▄▄",
-	"                  ▀▀██████▄▄",
-	"                     ▀▀███████▄",
-	"                         ▀███████▄",
-	"               ▄▄▄█▄▄       ▀▀██████▄▄",
-	"  ▄▄█▄         ▀▀██████▄       ▀▀██████▄▄",
-	"▀███████▄          ▀██████▄▄     ▄▄████████▄",
-	"   ▀▀██████▄▄         ▀██████▄▄█████████▀▀",
-	"      ▀▀██████▄▄         ▀▀██████████▀",
-	"          ▀███████▄    ▄▄████████▀▀",
-	"             ▀████████████████▀",
-	"                ▀▀████████▀▀",
-	"                   ▀▀██▀",
+	"                             *****",
+	"                         *************",
+	"                             *************",
+	"                                 *************",
+	"                                     *************",
+	"                     *********            ************",
+	"   ******              ***********            ************",
+	"************               ***********         ***************",
+	"    ************               *********** ****************",
+	"        ************               *******************",
+	"            ************            **************",
+	"                ************   ***************",
+	"                    **********************",
+	"                        *************",
+	"                            *****",
 ];
 const ICON_WIDTH = Math.max(...ICONMARK.map(visibleWidth));
 
-export function composerRule(width: number, model: string, effort: string, hiddenLines: number,
+export function composerRule(width: number, provider: string | undefined, model: string, effort: string, hiddenLines: number,
 	border: (text: string) => string, theme: Pick<Theme, "fg" | "bold">): string {
 	const scroll = hiddenLines ? ` ↓${hiddenLines} ` : "";
 	const end = " ──";
@@ -32,10 +32,11 @@ export function composerRule(width: number, model: string, effort: string, hidde
 		const hint = truncateToWidth(scroll, width, "");
 		return border(hint + "─".repeat(width - visibleWidth(hint)));
 	}
-	const name = truncateToWidth(model, modelWidth);
+	const prefix = provider ? theme.bold(theme.fg("text", provider)) + theme.fg("text", "/") : "";
+	const name = truncateToWidth(prefix + theme.fg("text", model), modelWidth);
 	const fill = width - visibleWidth(`${scroll} ${name}${suffix}${end}`);
 	return border(scroll + "─".repeat(fill)) + " "
-		+ theme.bold(theme.fg("text", name)) + theme.fg("muted", " > ")
+		+ name + theme.fg("muted", " > ")
 		+ theme.bold(theme.fg("accent", effort)) + border(end);
 }
 
@@ -108,9 +109,8 @@ export function mountMinimalChrome(ctx: ExtensionContext): {
 		let resetLayout = () => {};
 		if (isViewportTUI(tui) && original?.children?.length === 2 && "viewportHeight" in transcript) {
 			const showLogo = ({ width, height }: { width: number; height: number }) => empty
-				&& width >= ICON_WIDTH + 2 && height >= ICONMARK.length + 8
+				&& width >= ICON_WIDTH && height >= ICONMARK.length + 2 + Math.max(1, dock.render(width).length)
 				&& transcript.render(width).every((line) => !line.trim());
-			const blank = (): Component => ({ invalidate() {}, render: () => [] });
 			const logo: Component = {
 				invalidate() {},
 				render(width) {
@@ -118,11 +118,7 @@ export function mountMinimalChrome(ctx: ExtensionContext): {
 					return ICONMARK.map((line) => indent + theme.fg("dim", line));
 				},
 			};
-			const emptyView = new VStack([
-				{ component: blank(), basis: 0, grow: 1 },
-				{ component: logo, basis: ICONMARK.length },
-				{ component: blank(), basis: 0, grow: 3 },
-			]);
+			const emptyView = new HStack([{ component: logo, basis: 0, grow: 1 }], { align: "center" });
 			const root = new VStack([
 				{ component: header, basis: 2, shrink: 0, visible: ({ height }) => height >= 7 },
 				{ component: transcript, basis: 0, grow: 1, minSize: 1, visible: (viewport) => !showLogo(viewport) },

@@ -39,8 +39,9 @@ const hooks = registerHooks({
 	},
 });
 const { default: extension, SlashEditor, BUILTIN_COMMANDS, inlineSlashProvider, mcpMentions, expandMcpMentions } = await import(extensionUrl);
-const { composerRule, headerLine, shortenPath, quietMcpAnnouncements } = await import("../agent/ui/minimal.ts");
-const { CombinedAutocompleteProvider, setKeybindings, visibleWidth } = await import("@earendil-works/pi-tui");
+const { composerRule, headerLine, ICONMARK, mountMinimalChrome, shortenPath, quietMcpAnnouncements } = await import("../agent/ui/minimal.ts");
+const { CombinedAutocompleteProvider, ScrollView, setKeybindings, visibleWidth, VStack } = await import("@earendil-works/pi-tui");
+const { renderLayoutFrame } = await import(packagePath("pi-tui", "dist/layout.js"));
 const { KeybindingsManager } = await import(packagePath("pi-coding-agent", "dist/core/keybindings.js"));
 const { InteractiveMode } = await import("@earendil-works/pi-coding-agent");
 const { BUILTIN_SLASH_COMMANDS } = await import(packagePath("pi-coding-agent", "dist/core/slash-commands.js"));
@@ -392,12 +393,18 @@ test("disableSubmit prevents command execution", async () => {
 	assert.equal(f.editor.getText(), "Draft /model ");
 });
 
-test("composer rule keeps model and effort at the end and fits wide text on narrow terminals", () => {
-	const colors = { fg: (_color, text) => text, bold: plain };
-	assert.equal(composerRule(24, "sol", "high", 0, plain, colors), `${"─".repeat(10)} sol > high ──`);
-	assert.match(composerRule(30, "モデル超長い名前", "high", 3, plain, colors), /^ ↓3 .* > high ──$/);
+test("composer rule highlights the provider and fits wide text on narrow terminals", () => {
+	const colors = {
+		fg: (color, text) => ({ text: "\x1b[97m", accent: "\x1b[95m" }[color] ?? "") + text + "\x1b[39m",
+		bold: (text) => `\x1b[1m${text}\x1b[22m`,
+	};
+	const { fg, bold } = colors;
+	assert.equal(composerRule(24, "openai", "sol", "high", 0, plain, colors),
+		`─── ${bold(fg("text", "openai"))}${fg("text", "/")}${fg("text", "sol")}${fg("muted", " > ")}${bold(fg("accent", "high"))} ──`);
+	assert.ok(composerRule(24, undefined, "no model", "off", 0, plain, colors).includes(` ${fg("text", "no model")}${fg("muted", " > ")}`));
+	assert.match(composerRule(30, "openai", "モデル超長い名前", "high", 3, plain, colors), /^ ↓3 .*openai.*\/.*\.\.\..* > .*high.* ──$/);
 	for (let width = 0; width < 60; width++) {
-		assert.equal(visibleWidth(composerRule(width, "モデル🚀超長い名前", "high", 3, plain, colors)), width);
+		assert.equal(visibleWidth(composerRule(width, "openai", "モデル🚀超長い名前", "high", 3, plain, colors)), width);
 		assert.equal(visibleWidth(headerLine(width, "~/デモ", "main", undefined, 2, 128000, colors)), width);
 	}
 });
@@ -410,23 +417,57 @@ test("header shows branch first and highlights the path and context percentage a
 	const colors = { fg: (color, text) => color === "text" ? bright(text) : text };
 	const actual = headerLine(60, "~/config", "main", undefined, 24.2, 272000, colors);
 	assert.ok(actual.startsWith(`main ${bright("~/config")}`));
-	assert.equal(actual, `main ${bright("~/config")}${" ".repeat(30)}context ${bright("24%")} / 272k`);
+	assert.equal(actual, `main ${bright("~/config")}${" ".repeat(29)}context ${bright("24%")} / 272k`);
 });
 
-test("composer mutes only the rule when focus leaves the editor", () => {
+test("composer rule is gray regardless of editor focus", () => {
 	const fg = (color, text) => ({ borderMuted: "\x1b[90m", text: "\x1b[97m", accent: "\x1b[35m" }[color] ?? "") + text + "\x1b[39m";
 	const bold = (text) => `\x1b[1m${text}\x1b[22m`;
-	const { editor } = fixture({ getComposerStatus: () => ({ model: "sol", effort: "high", theme: { fg, bold } }) });
+	const { editor } = fixture({ getComposerStatus: () => ({ provider: "openai", model: "sol", effort: "high", theme: { fg, bold } }) });
 	editor.focused = true;
 	const focused = editor.render(40)[2];
 	editor.focused = false;
 	const unfocused = editor.render(40)[2];
-	assert.ok(focused.startsWith("─"));
-	assert.ok(unfocused.startsWith("\x1b[90m─"));
-	for (const line of [focused, unfocused]) {
-		assert.ok(line.includes(bold(fg("text", "sol"))));
-		assert.ok(line.includes(bold(fg("accent", "high"))));
+	assert.equal(focused, unfocused);
+	assert.ok(focused.startsWith("\x1b[90m─"));
+	assert.ok(focused.endsWith(fg("borderMuted", " ──")));
+	assert.ok(focused.includes(bold(fg("text", "openai")) + fg("text", "/") + fg("text", "sol")));
+	assert.ok(focused.includes(bold(fg("accent", "high"))));
+});
+
+test("startup iconmark is centered in the empty space between the header and dock", () => {
+	const component = (render) => ({ render, invalidate() {} });
+	const transcript = new ScrollView(component(() => []));
+	let dockHeight = 3;
+	const dock = component(() => Array(dockHeight).fill("dock"));
+	const tui = {
+		[Symbol.for("@earendil-works/pi-tui/viewport")]: true,
+		layoutRoot: new VStack([transcript, dock]),
+		setLayoutRoot(root) { this.layoutRoot = root; },
+		requestRender() {},
+	};
+	const git = { onBranchChange: () => () => {}, getGitBranch: () => null, getExtensionStatuses: () => new Map() };
+	const chrome = mountMinimalChrome({
+		cwd: "/tmp",
+		getContextUsage: () => null,
+		sessionManager: { getBranch: () => [] },
+		ui: { notify() {}, setFooter: (factory) => factory(tui, { fg: (_color, text) => text }, git) },
+	});
+	const frame = (width, height) => renderLayoutFrame(tui.layoutRoot, width, height, () => {}).lines;
+	const width = 100;
+	const iconWidth = Math.max(...ICONMARK.map(visibleWidth));
+	const indent = " ".repeat(Math.floor((width - iconWidth) / 2));
+	for (const [height, rows] of [[40, 3], [41, 7], [ICONMARK.length + 5, 3]]) {
+		dockHeight = rows;
+		const lines = frame(width, height);
+		const top = 2 + Math.floor((height - 2 - rows - ICONMARK.length) / 2);
+		assert.deepEqual(lines.slice(top, top + ICONMARK.length), ICONMARK.map((line) => indent + line));
 	}
+	const hasLogo = (lines) => lines.some((line) => line.trim() === ICONMARK[0].trim());
+	assert.ok(!hasLogo(frame(width, ICONMARK.length + 4)));
+	assert.ok(!hasLogo(frame(iconWidth - 1, 40)));
+	chrome.hideLogo();
+	assert.ok(!hasLogo(frame(width, 40)));
 });
 
 test("unsolicited MCP notices are quiet but user-requested output and errors stay visible", () => {

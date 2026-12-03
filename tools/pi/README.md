@@ -174,11 +174,9 @@ Apply changes to `kitty.nix` with Home Manager and reload Kitty's configuration.
 
 The top bar shows the branch then the home-shortened working directory on the
 left, and context usage on the right. On an empty screen, `agent/ui/minimal.ts`
-shows a half-block rendering of `branding/iconmark/white.svg`, horizontally
-centered and above the midpoint of the transcript. The editor has one rule
-under the text with `model > effort` at its right end; the rule dims when the
-editor loses focus. The top scroll indicator
-still appears when a long draft has hidden lines. The terminal background and
+shows an asterisk ASCII iconmark centered in the transcript. The editor has one
+gray rule under the text with **provider**`/model > effort` at its right end. The top scroll
+indicator still appears when a long draft has hidden lines. The terminal background and
 Pi's editing and model shortcuts are unchanged.
 
 Unsolicited MCP connection notices are hidden; `/mcp` and connected tools still

@@ -125,7 +125,7 @@ export function inlineSlashProvider(
 interface SlashEditorOptions {
 	getCommands(): SlashCommandInfo[];
 	getMcpMentions?(): McpMention[];
-	getComposerStatus?(): { model: string; effort: string; theme: Pick<Theme, "fg" | "bold"> };
+	getComposerStatus?(): { provider?: string; model: string; effort: string; theme: Pick<Theme, "fg" | "bold"> };
 	isActive(): boolean;
 	onError(message: string): void;
 }
@@ -153,8 +153,8 @@ export class SlashEditor extends CustomEditor {
 	protected renderBottomBorder(width: number, hiddenLines: number): string {
 		const status = this.slashOptions.getComposerStatus?.();
 		if (!status) return super.renderBottomBorder(width, hiddenLines);
-		const border = this.focused ? this.borderColor : (text: string) => status.theme.fg("borderMuted", text);
-		return composerRule(width, status.model, status.effort, hiddenLines, border, status.theme);
+		const border = (text: string) => status.theme.fg("borderMuted", text);
+		return composerRule(width, status.provider, status.model, status.effort, hiddenLines, border, status.theme);
 	}
 
 	setAutocompleteProvider(provider: AutocompleteProvider): void {
@@ -259,6 +259,7 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 			getCommands: () => pi.getCommands(),
 			getMcpMentions,
 			getComposerStatus: () => ({
+				provider: ctx.model?.provider,
 				model: ctx.model?.id ?? "no model",
 				effort: ctx.model?.reasoning ? pi.getThinkingLevel() : "off",
 				theme: ctx.ui.theme,
