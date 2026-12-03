@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { sep } from "node:path";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
-	HStack, isViewportTUI, mixColors, rgbColor, truncateToWidth, visibleWidth, VStack,
+	HStack, isViewportTUI, mixColors, rgbColor, Spacer, truncateToWidth, visibleWidth, VStack,
 	type Color, type Component, type TerminalColors,
 } from "@earendil-works/pi-tui";
 
@@ -156,6 +156,8 @@ export function mountMinimalChrome(ctx: ExtensionContext): {
 				{ component: header, basis: 2, shrink: 0, visible: ({ height }) => height >= 7 },
 				{ component: transcript, basis: 0, grow: 1, minSize: 1, visible: (viewport) => !showLogo(viewport) },
 				{ component: emptyView, basis: 0, grow: 1, minSize: 1, visible: showLogo },
+				// Keep the last transcript line from touching the composer.
+				{ component: new Spacer(1), basis: 1, minSize: 0, visible: ({ height }) => !empty && height >= 7 },
 				{ component: dock, basis: "auto", minSize: 1 },
 			]);
 			tui.setLayoutRoot(root);

@@ -515,7 +515,8 @@ test("composer rule is gray regardless of editor focus", () => {
 
 test("startup iconmark is centered in the empty space between the header and dock", () => {
 	const component = (render) => ({ render, invalidate() {} });
-	const transcript = new ScrollView(component(() => []));
+	let transcriptLines = [];
+	const transcript = new ScrollView(component(() => transcriptLines));
 	let dockHeight = 3;
 	const dock = component(() => Array(dockHeight).fill("dock"));
 	const tui = {
@@ -548,6 +549,11 @@ test("startup iconmark is centered in the empty space between the header and doc
 	assert.ok(!hasLogo(frame(iconWidth - 1, 40)));
 	chrome.hideLogo();
 	assert.ok(!hasLogo(frame(width, 40)));
+
+	dockHeight = 3;
+	transcriptLines = Array(50).fill("answer");
+	assert.deepEqual(frame(width, 40).slice(-5).map((line) => line.trim()), ["answer", "", "dock", "dock", "dock"]);
+	assert.deepEqual(frame(width, 6).slice(-4).map((line) => line.trim()), ["answer", "dock", "dock", "dock"]);
 });
 
 test("unsolicited MCP notices are quiet but user-requested output and errors stay visible", () => {

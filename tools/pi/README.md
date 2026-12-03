@@ -179,7 +179,9 @@ left, and context usage on the right. On an empty screen, `agent/ui/minimal.ts`
 shows an asterisk ASCII iconmark centered in the transcript. The editor has one
 gray rule under the text with **provider**`/model > effort` at its right end. The top scroll
 indicator still appears when a long draft has hidden lines. The terminal background and
-Pi's editing and model shortcuts are unchanged.
+Pi's editing and model shortcuts are unchanged. In fullscreen, one extra
+terminal row separates the transcript from the composer once a conversation
+starts. Run `/reload` to apply layout changes.
 
 Unsolicited MCP connection notices are hidden; `/mcp` and connected tools still
 work. Restart Pi to load the settings; the test command below also checks the
