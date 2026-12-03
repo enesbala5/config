@@ -51,7 +51,7 @@ hl.window_rule({
 	animation = "slide right",
 })
 
--- Quickpost: Vicinae-style blur/dim and no animation, above the 26 px Waybar.
+-- Quickpost: Vicinae-style blur and no animation, above the 26 px Waybar.
 -- The app supplies the 85% alpha surface; unlike Vicinae it is a regular window.
 hl.window_rule({
 	name = "quickpost-composer",
@@ -65,7 +65,6 @@ hl.window_rule({
 	rounding = 0,
 	no_shadow = true,
 	no_blur = false,
-	dim_around = true,
 	no_anim = true,
 })
 
@@ -152,7 +151,6 @@ hl.layer_rule({
 	blur = true,
 	blur_popups = true,
 	ignore_alpha = 0,
-	dim_around = true,
 	no_anim = true,
 })
 
@@ -160,14 +158,12 @@ hl.layer_rule({
 	match = { namespace = "chrome" },
 	blur = true,
 	ignore_alpha = 0,
-	dim_around = true,
 })
 
 hl.layer_rule({
 	match = { namespace = "^(affinity.exe)" },
 	blur = true,
 	ignore_alpha = 0,
-	dim_around = true,
 })
 
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0 })

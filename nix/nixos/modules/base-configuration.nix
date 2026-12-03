@@ -18,7 +18,7 @@
     let
       registered = import ../../secrets/secrets.nix;
       # Allow first-time setup with manage-secret before the ciphertext exists.
-      optional = [ "zernio-secrets.json.age" ];
+      optional = [ "zernio-secrets.json.age" "karakeep-mcp-env.age" ];
       secrets = removeAttrs registered (
         builtins.filter (name: !builtins.pathExists ../../secrets/${name}) optional
       );

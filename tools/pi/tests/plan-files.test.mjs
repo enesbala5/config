@@ -39,6 +39,7 @@ async function fixture(t, { agents, misc = false, subdir, answer } = {}) {
 
 	const handlers = {};
 	const commands = {};
+	let activeTools = ['read', 'edit', 'write'];
 	const pi = {
 		registerFlag() {},
 		registerCommand(name, command) {
@@ -46,9 +47,11 @@ async function fixture(t, { agents, misc = false, subdir, answer } = {}) {
 		},
 		registerShortcut() {},
 		getActiveTools() {
-			return [];
+			return activeTools;
 		},
-		setActiveTools() {},
+		setActiveTools(names) {
+			activeTools = names;
+		},
 		appendEntry() {},
 		on(event, handler) {
 			(handlers[event] ??= []).push(handler);
@@ -83,7 +86,7 @@ async function fixture(t, { agents, misc = false, subdir, answer } = {}) {
 	};
 
 	await commands.plan.handler('', ctx);
-	return { root, cwd, ctx, handlers, commands, notifications, statuses };
+	return { root, cwd, ctx, handlers, commands, notifications, statuses, getActiveTools: pi.getActiveTools };
 }
 
 const stayInPlanMode = (message, options) =>
@@ -129,6 +132,25 @@ test('plan and ask publish badge statuses; normal clears the status', async (t) 
 	assert.equal(statuses.get('modes'), 'ask');
 	await commands.mode.handler('normal', ctx);
 	assert.equal(statuses.get('modes'), undefined);
+});
+
+test('ask and plan expose Bash with the same inspection filter', async (t) => {
+	const { ctx, commands, handlers, getActiveTools } = await fixture(t);
+	const call = (toolName, input = {}) => handlers.tool_call[0]({ toolName, input }, ctx);
+
+	for (const mode of ['plan', 'ask']) {
+		await commands.mode.handler(mode, ctx);
+		assert.ok(getActiveTools().includes('bash'), mode);
+		assert.equal(await call('bash', { command: 'git status --short' }), undefined, mode);
+		assert.equal((await call('bash', { command: 'touch example.txt' }))?.block, true, mode);
+		for (const tool of ['edit', 'write']) {
+			assert.ok(!getActiveTools().includes(tool), mode);
+			assert.equal((await call(tool))?.block, true, mode);
+		}
+	}
+
+	await commands.mode.handler('normal', ctx);
+	assert.deepEqual(getActiveTools(), ['read', 'edit', 'write']);
 });
 
 test('plan mode creates misc/plans after confirmation and saves the plan', async (t) => {

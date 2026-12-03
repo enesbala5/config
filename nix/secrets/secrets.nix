@@ -64,6 +64,8 @@ in
 
   # Coolify
   "coolify-env.age" = rootConfig;
+  # Karakeep gateway runtime vars: KARAKEEP_API_ADDR and KARAKEEP_API_KEY.
+  "karakeep-mcp-env.age" = rootConfig;
 
   # Caddy / Let's Encrypt DNS-01
   # Contains: CF_API_TOKEN=<Cloudflare token with Zone:DNS:Edit on enesbala.com>
