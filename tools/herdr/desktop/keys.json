@@ -64,7 +64,7 @@
     "ctrl-shift-\\": "layout.toggle:panel",
     "ctrl-shift-o": "pane.split:right",
     "ctrl-shift-e": "pane.split:down",
-    "ctrl-w": "tab.close",
+    "ctrl-w": "t3-tabs.close",
     "ctrl-shift-w": "tab.close",
     "ctrl-shift-x": "pane.close",
     "ctrl-shift-z": "pane.zoom",

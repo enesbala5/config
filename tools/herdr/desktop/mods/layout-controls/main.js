@@ -145,6 +145,7 @@ function jumpToEdge(edge) {
 export default class WorkspaceChrome extends View {
   init(_props, cx) {
     // Only the brand bar's copy takes key commands; the footer's has nothing to switch.
+    // These only fire while the left sidebar is shown — Ctrl+W lives on t3-tabs instead.
     if (props()?.footer) return;
     cx.spawn(async (cx) => {
       for (;;) {
