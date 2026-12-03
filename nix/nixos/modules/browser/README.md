@@ -7,7 +7,8 @@ without changing units or `manage-browser`.
 
 | Unit | Role |
 | --- | --- |
-| `browser-cdp.service` | The browser, its profile (`/var/lib/browser/profile`), and the debugging port |
+| `browser-cdp.service` | The browser, its profile (`/var/lib/browser/profile`), and the loopback DevTools port |
+| `browser-cdp-proxy.service` | Optional. When `cdp.listenAddress` is not loopback, socat exposes `listenAddress:port` to the loopback backend |
 | `browser-mcp.service` | Playwright MCP attached with `--cdp-endpoint` only. It never launches a browser |
 | `browser-recordings-share.service` | Mounts the recordings directory into Incus guests when `mcp.shareWith` is set |
 
@@ -17,9 +18,12 @@ Both browser units are user services. They are installed when
 boot. Turning the browser off always stops MCP first. Stopping MCP leaves CDP
 running.
 
-The debugging port is not added to `allowedTCPPorts`. Containers on a host that
-already trusts its docker bridges can use `host.docker.internal`. LAN clients
-stay blocked.
+Chromium only binds DevTools to loopback (`127.0.0.1`, then `::1`).
+`--remote-debugging-address` is ignored. For Docker/Karakeep, set
+`cdp.listenAddress = "0.0.0.0"`: the browser listens on `127.0.0.1:(port+1)` and
+`browser-cdp-proxy` forwards `0.0.0.0:port`. The debugging port is not added to
+`allowedTCPPorts`. Containers on a host that already trusts its docker bridges
+can use `host.docker.internal`. LAN clients stay blocked.
 
 ## CLI
 
@@ -48,14 +52,17 @@ manage-browser mcp logs
 
 Headed hosts (`cdp.headless = false`) import the Hyprland session in
 `manage-browser on`, the same way Sunshine does. Run that command from a
-terminal inside the session. Headless hosts skip the session import. The headed
-window is parked on `cdp.workspace` (default 11).
+terminal inside the session. The unit forces `--ozone-platform=wayland` and does
+not pass `DISPLAY` (Helium's auto ozone hint otherwise picks X11 and crashes).
+Headless hosts skip the session import. The headed window is parked on
+`cdp.workspace` (default 11).
 
 ## Hosts
 
 `framework-13` is on demand: CDP `127.0.0.1:9333`, headed, nothing starts at
-login. `home-server` starts CDP `0.0.0.0:9222` and MCP `10.0.100.1:8931` at
-boot. Guests keep using `http://10.0.100.1:8931/mcp`.
+login. `home-server` starts CDP proxy `0.0.0.0:9222` (browser backend
+`127.0.0.1:9223`) and MCP `10.0.100.1:8931` at boot. Guests keep using
+`http://10.0.100.1:8931/mcp`.
 
 Karakeep should drop its Chrome sidecar and set:
 
@@ -63,7 +70,15 @@ Karakeep should drop its Chrome sidecar and set:
 BROWSER_WEB_URL=http://host.docker.internal:9222
 ```
 
-That service is configured in Coolify, not in this repository.
+On Linux Docker, the Karakeep service also needs:
+
+```yaml
+extra_hosts:
+  - host.docker.internal:host-gateway
+```
+
+That service is configured in Coolify, not in this repository. The host firewall
+must trust `docker0` / `br-*` (Garage already does this on `home-server`).
 
 ## Desk browser
 

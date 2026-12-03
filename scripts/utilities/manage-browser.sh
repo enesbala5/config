@@ -23,13 +23,16 @@ read_conf() {
   local conf="${BROWSER_MANAGE_CONF:-/etc/browser/manage.conf}" key value
   NEEDS_SESSION=0
   CDP_PORT=9222
+  CDP_BACKEND_PORT=""
   [[ -f "$conf" ]] || return 0
   while IFS='=' read -r key value; do
     case "$key" in
       NEEDS_SESSION) NEEDS_SESSION="$value" ;;
       CDP_PORT) CDP_PORT="$value" ;;
+      CDP_BACKEND_PORT) CDP_BACKEND_PORT="$value" ;;
     esac
   done <"$conf"
+  [[ -n "$CDP_BACKEND_PORT" ]] || CDP_BACKEND_PORT="$CDP_PORT"
 }
 
 units_for_logs() {
@@ -65,6 +68,8 @@ mcp_installed() {
 
 import_session() {
   local variable
+  # DISPLAY is intentionally omitted: Helium's ozone auto-hint then picks X11
+  # and the user unit dies with "Missing X server or $DISPLAY".
   local -a environment=(WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE)
   if [[ "$NEEDS_SESSION" != 1 ]]; then
     return 0
@@ -77,11 +82,30 @@ import_session() {
   fi
   export XDG_SESSION_TYPE=wayland
   environment+=(XDG_SESSION_TYPE)
-  for variable in DISPLAY XDG_CURRENT_DESKTOP; do
+  for variable in XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS; do
     [[ -z "${!variable:-}" ]] || environment+=("$variable")
   done
   if ! systemctl --user import-environment "${environment[@]}"; then
     failure 'Could not import the Hyprland environment into the user service manager.'
+    return 1
+  fi
+  # Drop a stale DISPLAY so PassEnvironment / residual manager env cannot
+  # push Helium onto the X11 ozone path.
+  systemctl --user unset-environment DISPLAY XAUTHORITY 2>/dev/null || true
+}
+
+cdp_answers() {
+  curl -sf --max-time 1 "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null
+}
+
+ensure_cdp_port_available() {
+  if [[ "$(active_state "$cdp_unit")" == active ]]; then
+    return 0
+  fi
+  if cdp_answers; then
+    printf '%s\n' \
+      "Error: http://127.0.0.1:${CDP_PORT}/json/version already answers, but ${cdp_unit} is not active." \
+      'Another browser is holding the automation CDP port. Quit that process, then retry.' >&2
     return 1
   fi
 }
@@ -101,8 +125,12 @@ wait_for_unit() {
 wait_for_cdp() {
   local attempt
   for ((attempt = 0; attempt < 60; attempt++)); do
-    if curl -sf --max-time 1 "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null; then
-      return 0
+    if cdp_answers; then
+      if [[ "$(active_state "$cdp_unit")" == active ]]; then
+        return 0
+      fi
+      printf 'CDP answered on port %s but %s is not active.\n' "$CDP_PORT" "$cdp_unit" >&2
+      return 1
     fi
     if [[ "$(active_state "$cdp_unit")" == failed ]]; then
       break
@@ -116,6 +144,9 @@ wait_for_cdp() {
 start_cdp() {
   local action="$1"
   if ! import_session; then
+    return 1
+  fi
+  if [[ "$action" != restart ]] && ! ensure_cdp_port_available; then
     return 1
   fi
   if [[ "$action" == restart ]]; then
@@ -135,7 +166,12 @@ start_cdp() {
     failure "The automation browser did not open CDP on port ${CDP_PORT}."
     return 1
   fi
-  printf 'Automation browser is ON (CDP http://127.0.0.1:%s).\n' "$CDP_PORT"
+  if [[ "$CDP_BACKEND_PORT" != "$CDP_PORT" ]]; then
+    printf 'Automation browser is ON (CDP http://127.0.0.1:%s, backend %s).\n' \
+      "$CDP_PORT" "$CDP_BACKEND_PORT"
+  else
+    printf 'Automation browser is ON (CDP http://127.0.0.1:%s).\n' "$CDP_PORT"
+  fi
 }
 
 stop_unit() {

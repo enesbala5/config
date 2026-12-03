@@ -4,6 +4,10 @@
 #
 # Units are installed when enabled and stay idle unless autoStart is set
 # (Sunshine pattern). Start them with manage-browser.
+#
+# Chromium only binds DevTools to loopback now (--remote-debugging-address is
+# ignored). Non-loopback clients get a socat proxy on cdp.listenAddress:cdp.port
+# that forwards to the loopback backend port.
 {
   config,
   lib,
@@ -17,6 +21,12 @@ let
   cfg = config.modules.browser;
   stateDir = "/var/lib/browser";
   user = data.username;
+
+  # Proxy when the configured listen address is not loopback. Wildcard binds
+  # cannot share the browser's loopback port, so the browser moves to port+1.
+  cdpProxyNeeded =
+    cfg.cdp.listenAddress != "127.0.0.1" && cfg.cdp.listenAddress != "::1";
+  cdpBackendPort = if cdpProxyNeeded then cfg.cdp.port + 1 else cfg.cdp.port;
 
   cdpScript = pkgs.writeShellScript "browser-cdp" ''
     set -euo pipefail
@@ -39,8 +49,9 @@ let
         while IFS=$'\t' read -r client_pid addr; do
           [[ -n "$addr" && "$addr" != null ]] || continue
           if [[ "$client_pid" == "$pid" ]] || descendant "$client_pid" "$pid"; then
-            ${lib.getExe' pkgs.hyprland "hyprctl"} dispatch movetoworkspacesilent \
-              "${toString cfg.cdp.workspace},address:$addr"
+            # Hyprland 0.56+ expects Lua dispatchers (legacy movetoworkspacesilent fails).
+            ${lib.getExe' pkgs.hyprland "hyprctl"} dispatch \
+              "hl.dsp.window.move({ workspace = ${toString cfg.cdp.workspace}, silent = true, window = 'address:$addr' })"
             return 0
           fi
         done < <(${lib.getExe' pkgs.hyprland "hyprctl"} clients -j \
@@ -52,9 +63,10 @@ let
     }
 
     browser=${lib.escapeShellArg (lib.getExe cfg.package)}
+    # Chromium ignores --remote-debugging-address and always uses loopback.
     args=(
-      --remote-debugging-port=${toString cfg.cdp.port}
-      --remote-debugging-address=${cfg.cdp.listenAddress}
+      --remote-debugging-port=${toString cdpBackendPort}
+      --remote-debugging-address=127.0.0.1
       --remote-allow-origins=*
       --user-data-dir=${lib.escapeShellArg cfg.cdp.profileDir}
       --no-first-run
@@ -71,10 +83,21 @@ let
       exit 1
     fi
 
-    "$browser" "''${args[@]}" &
+    # Helium's wrapper defaults to --ozone-platform-hint=auto. With DISPLAY set
+    # that picks X11 and dies without a working X server in the user unit.
+    # Force Wayland; do not pass DISPLAY into this service.
+    "$browser" --ozone-platform=wayland "''${args[@]}" &
     pid=$!
     park "$pid" || true
     wait "$pid"
+  '';
+
+  cdpProxyScript = pkgs.writeShellScript "browser-cdp-proxy" ''
+    set -euo pipefail
+    # Expose loopback DevTools on the configured non-loopback address.
+    exec ${lib.getExe pkgs.socat} \
+      TCP-LISTEN:${toString cfg.cdp.port},bind=${lib.escapeShellArg cfg.cdp.listenAddress},fork,reuseaddr \
+      TCP:127.0.0.1:${toString cdpBackendPort}
   '';
 
   mcpScript = pkgs.writeShellScript "browser-mcp" ''
@@ -105,8 +128,9 @@ let
 
     # Client of the CDP unit only. Do not pass a browser binary, profile, or
     # headless/sandbox flags — those belong to browser-cdp.service.
+    # Attach to the loopback backend port (not the optional docker-facing proxy).
     exec ${lib.getExe' pkgs.nodejs "npx"} -y @playwright/mcp@${cfg.mcp.playwrightMcpVersion} \
-      --cdp-endpoint=http://127.0.0.1:${toString cfg.cdp.port} \
+      --cdp-endpoint=http://127.0.0.1:${toString cdpBackendPort} \
       --host "$listen" \
       --port ${toString cfg.mcp.port} \
       --allowed-hosts ${lib.concatMapStringsSep " " lib.escapeShellArg cfg.mcp.allowedHosts} \
@@ -157,15 +181,17 @@ in
       port = lib.mkOption {
         type = lib.types.port;
         default = 9222;
-        description = "Remote debugging port. Karakeep and Playwright use this.";
+        description = "Client-facing remote debugging port. Karakeep and Playwright use this.";
       };
 
       listenAddress = lib.mkOption {
         type = lib.types.str;
         default = "127.0.0.1";
         description = ''
-          Address the debugging port binds. Use 0.0.0.0 on the host that
-          serves containers (they reach it via host.docker.internal). Do not
+          Address the client-facing debugging port binds. Chromium itself only
+          listens on loopback; a non-loopback value enables a socat proxy on this
+          address (browser moves to port+1 on 127.0.0.1). Use 0.0.0.0 on the host
+          that serves containers (they reach it via host.docker.internal). Do not
           add the port to allowedTCPPorts; the firewall keeps LAN clients out.
         '';
       };
@@ -271,6 +297,7 @@ in
     environment.etc."browser/manage.conf".text = ''
       NEEDS_SESSION=${if cfg.cdp.headless then "0" else "1"}
       CDP_PORT=${toString cfg.cdp.port}
+      CDP_BACKEND_PORT=${toString cdpBackendPort}
     '';
 
     # Previous automation-browser state dir, moved once.
@@ -295,19 +322,33 @@ in
     systemd.user.services.browser-cdp = {
       description = "Shared automation browser (CDP)";
       wantedBy = lib.optionals cfg.cdp.autoStart [ "default.target" ];
+      wants = lib.optionals cdpProxyNeeded [ "browser-cdp-proxy.service" ];
       environment = runtimeEnv;
       serviceConfig = {
         ExecStart = cdpScript;
         Restart = "on-failure";
         RestartSec = "5s";
         WorkingDirectory = stateDir;
+        # DISPLAY deliberately omitted: it makes Helium choose X11 and crash.
         PassEnvironment = lib.optionals (!cfg.cdp.headless) [
           "WAYLAND_DISPLAY"
           "HYPRLAND_INSTANCE_SIGNATURE"
           "XDG_SESSION_TYPE"
-          "DISPLAY"
           "XDG_CURRENT_DESKTOP"
+          "DBUS_SESSION_BUS_ADDRESS"
         ];
+      };
+    };
+
+    systemd.user.services.browser-cdp-proxy = lib.mkIf cdpProxyNeeded {
+      description = "Forward non-loopback CDP clients to the loopback DevTools port";
+      wantedBy = lib.optionals cfg.cdp.autoStart [ "default.target" ];
+      after = [ "browser-cdp.service" ];
+      bindsTo = [ "browser-cdp.service" ];
+      serviceConfig = {
+        ExecStart = cdpProxyScript;
+        Restart = "on-failure";
+        RestartSec = "2s";
       };
     };
 
@@ -317,11 +358,14 @@ in
       after = [ "browser-cdp.service" ];
       requires = [ "browser-cdp.service" ];
       environment = runtimeEnv;
+      # npx resolves `sh` on PATH; without bash the unit crash-loops.
       path = [
         pkgs.nodejs
+        pkgs.bash
         pkgs.iproute2
         pkgs.gnugrep
         pkgs.coreutils
+        pkgs.gnused
       ];
       serviceConfig = {
         ExecStart = mcpScript;
