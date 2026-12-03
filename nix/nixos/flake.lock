@@ -1431,6 +1431,29 @@
         "type": "github"
       }
     },
+    "prompt-library": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796317425,
+        "narHash": "sha256-nUuDbUfaHVB0wzQdZ1SjjCHNbWedteoQEqUE7tk7pWQ=",
+        "owner": "enesbala5",
+        "repo": "prompt-library",
+        "rev": "cfc2a1b0bff6a1a3ff36803daf779545fab2adfe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "enesbala5",
+        "repo": "prompt-library",
+        "type": "github"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -1529,6 +1552,7 @@
         "openscreen": "openscreen",
         "pi": "pi",
         "plasma-manager": "plasma-manager",
+        "prompt-library": "prompt-library",
         "quiet-md-nix": "quiet-md-nix",
         "stylix": "stylix",
         "vicinae": "vicinae",

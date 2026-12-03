@@ -169,6 +169,14 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Prompt library CLI + HM module. Fetch from GitHub so rebuilds do not
+    # need a local clone or self.submodules (same pattern as quiet-md/omacut).
+    prompt-library = {
+      url = "github:enesbala5/prompt-library";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+
     # Hyprland 0.56.2 from nixpkgs, on cache.nixos.org. The Hyprland flake for
     # this tag is not cached. Separate from nixpkgs-unstable, which is still
     # on Hyprland 0.55.4.
