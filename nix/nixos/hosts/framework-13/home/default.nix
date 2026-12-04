@@ -17,10 +17,12 @@
     ../../../modules/home/programs/antseed
     ../../../modules/home/programs/local-ai
     ../../../modules/home/programs/prompt-library.nix
+    ../../../modules/home/programs/quickpost.nix
   ];
 
   config = {
     modules.home.opencode.enable = true;
+    modules.home.quickpost.enable = true;
     modules.home.promptLibrary = {
       enable = true;
       pi.enable = true;

@@ -38,6 +38,15 @@ let
   };
 in
 {
+  # Only the Framework user (editing) and host (activation) need this file.
+  "quickpost-secrets.age" = userConfig // {
+    publicKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGm00Erh3zQ4qlWP9kwXzXvdOovcZ8KmN8Dj/YmYDXVw"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH7g+sWNdCtaVjPb7nZ8Cp2Hu6b06HgAzWi+k4N9OGrt"
+    ];
+    hosts = [ "framework-13" ];
+  };
+
   # General
   # -------------------------------
   "e-auth.age" = userConfig;

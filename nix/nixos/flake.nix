@@ -169,6 +169,11 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    quickpost = {
+      url = "github:enesbala5/quickpost";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Prompt library CLI + HM module. Fetch from GitHub so rebuilds do not
     # need a local clone or self.submodules (same pattern as quiet-md/omacut).
     prompt-library = {

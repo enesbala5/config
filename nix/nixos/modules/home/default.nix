@@ -20,7 +20,7 @@
     identityPaths = [ "${data.homeDirectory}/.ssh/id_ed25519" ];
     secrets =
       let
-        secrets = import ../../../secrets/secrets.nix;
+        secrets = lib.filterAttrs (_: s: !(s ? hosts) || builtins.elem osConfig.networking.hostName s.hosts) (import ../../../secrets/secrets.nix);
       in
       lib.mapAttrs' (
         name: attrs:
