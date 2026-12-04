@@ -18,16 +18,15 @@
 
   age = {
     identityPaths = [ "${data.homeDirectory}/.ssh/id_ed25519" ];
-    secrets =
-      let
-        secrets = lib.filterAttrs (_: s: !(s ? hosts) || builtins.elem osConfig.networking.hostName s.hosts) (import ../../../secrets/secrets.nix);
-      in
-      lib.mapAttrs' (
-        name: attrs:
-        lib.nameValuePair (lib.removeSuffix ".age" name) {
-          file = ../../../secrets/${name};
-        }
-      ) secrets;
+    secrets = lib.mapAttrs' (
+      name: _:
+      lib.nameValuePair (lib.removeSuffix ".age" name) {
+        file = ../../../secrets/${name};
+      }
+    ) (import ../../../secrets/for-host.nix {
+      inherit lib;
+      hostname = osConfig.networking.hostName;
+    });
   };
 
   # Home Manager configuration
