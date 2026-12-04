@@ -73,6 +73,15 @@
 			"env": {},
 			"enabled": true
 		},
+		"Karakeep": {
+			"command": "/home/e/config/scripts/utilities/mcp-http.sh",
+			"args": [
+				"https://mcp.enesbala.com/karakeep",
+				"Authorization: Bearer ${MCP_ENESBALA_TOKEN}"
+			],
+			"env": {},
+			"enabled": true
+		},
 		"openseo": {
 			"url": "https://openseo.enesbala.com/mcp",
 			"enabled": true

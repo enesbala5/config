@@ -37,6 +37,13 @@
 			},
 			"description": "Refero MCP server."
 		},
+		"Karakeep": {
+			"url": "https://mcp.enesbala.com/karakeep",
+			"headers": {
+				"Authorization": "Bearer ${MCP_ENESBALA_TOKEN}"
+			},
+			"description": "Karakeep: bookmark search and retrieval."
+		},
 		"openseo": {
 			"url": "https://openseo.enesbala.com/mcp",
 			"description": "OpenSEO: keyword, backlink and SEO research."
