@@ -6,6 +6,7 @@
 # server names (playwright, helium-browser) are not part of the managed set.
 # configure-browser-mcp.sh owns the browser entry. Servers absent from
 # <config-dir>/.config-mcp-origin were never synced from this repo and stay.
+# Hermes writes /etc/hermes/config.yaml, which every profile loads.
 #
 # Secrets are expanded in the guest from MCP_SECRETS (default
 # /run/agenix/mcp-secrets.json) overlaid with matching variables from the host

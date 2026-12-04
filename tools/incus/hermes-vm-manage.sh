@@ -13,13 +13,15 @@ HERMES_SKILLS_PATH="${HERMES_SKILLS_PATH:-$(dirname "$0")/../hermes-skills}"
 # Zed agent skills tree (misc/skills/<name>/SKILL.md), pushed to the same
 # shared dir so every Hermes profile sees them via external_dirs.
 SKILLS_PATH="${SKILLS_PATH:-$(dirname "$0")/../../misc/skills}"
-# Guest path every profile already lists under skills.external_dirs. Profile-
-# local dirs (~/.hermes/skills or profiles/<name>/skills) are NOT the target —
-# those are per-profile and would hide pushed skills from other profiles.
+# Guest path written into every profile's skills.external_dirs. Hermes reads
+# that list from each profile file, not from the managed overlay. Profile-local
+# dirs (~/.hermes/skills or profiles/<name>/skills) are NOT the target.
 GUEST_SHARED_SKILLS="${GUEST_SHARED_SKILLS:-/root/.hermes/shared-skills}"
-# Shared helpers. Skills stay on GUEST_SHARED_SKILLS (skills.external_dirs).
-# This does not switch Hermes onto a cached config worktree; that path is not
-# what this lifecycle script pushes, and the live guest config was not read here.
+# Kept alongside the repo copy. extra-skills holds guest-local bundles (OpenSEO
+# and similar) that this repo does not ship.
+GUEST_EXTRA_SKILLS="${GUEST_EXTRA_SKILLS:-/root/.hermes/extra-skills}"
+# Shared helpers. Skills are copied to GUEST_SHARED_SKILLS, then every profile
+# is pointed at that directory. A cached config checkout is not a skill source.
 PUSH_FILES="${PUSH_FILES:-$(dirname "$0")/utils/push-files.sh}"
 SYNC_MANAGED_SKILLS="${SYNC_MANAGED_SKILLS:-$(dirname "$0")/utils/sync-managed-skills.sh}"
 SYNC_MANAGED_MCP="${SYNC_MANAGED_MCP:-$(dirname "$0")/utils/sync-managed-mcp.sh}"
@@ -199,12 +201,70 @@ ensure_skills() {
   echo "==> Refreshing guest Hermes shared skills (${GUEST_SHARED_SKILLS})..."
   VM_NAME="$VM_NAME" PUSH_FILES="$PUSH_FILES" bash "$SYNC_MANAGED_SKILLS" \
     "$GUEST_SHARED_SKILLS" "$HERMES_SKILLS_PATH" "$SKILLS_PATH"
+  pin_skill_dirs
 }
 
-# Remote MCP servers from misc/mcp/mcp.json. Browser MCP stays with
+# skills.external_dirs is stored on each profile config and read raw. Replace
+# the cached repo checkout with the directory this script actually syncs.
+pin_skill_dirs() {
+  echo "==> Pointing every Hermes profile at ${GUEST_SHARED_SKILLS}..."
+  incus exec "$VM_NAME" -- env \
+    GUEST_SHARED_SKILLS="$GUEST_SHARED_SKILLS" \
+    GUEST_EXTRA_SKILLS="$GUEST_EXTRA_SKILLS" \
+    python3 - <<'PY'
+import json
+import os
+import subprocess
+from pathlib import Path
+
+dirs = [os.environ["GUEST_SHARED_SKILLS"], os.environ["GUEST_EXTRA_SKILLS"]]
+payload = json.dumps(dirs)
+names = ["default"]
+root = Path("/root/.hermes/profiles")
+if root.is_dir():
+    names += sorted(
+        child.name
+        for child in root.iterdir()
+        if child.is_dir() and child.name != ".deleted"
+    )
+failed = []
+for name in names:
+    proc = subprocess.run(
+        ["hermes", "-p", name, "config", "set", "skills.external_dirs", payload],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip().replace("\n", " ")
+        failed.append(f"{name}: {detail[:200]}")
+    else:
+        print(f"pinned {name}")
+if failed:
+    raise SystemExit("failed to pin skills.external_dirs: " + "; ".join(failed))
+
+wire = Path("/root/.hermes/extra-skills/wire-profiles.py")
+if wire.is_file():
+    text = wire.read_text()
+    old = """CANONICAL_DIRS = [
+    "/root/.hermes/cache/repos/config-main/misc/skills",
+    "/root/.hermes/cache/repos/config-main/tools/hermes-skills",
+    "/root/.hermes/extra-skills",
+]"""
+    new = """CANONICAL_DIRS = [
+    "/root/.hermes/shared-skills",
+    "/root/.hermes/extra-skills",
+]"""
+    if old in text:
+        wire.write_text(text.replace(old, new, 1))
+        print("updated extra-skills/wire-profiles.py")
+PY
+}
+
+# Remote MCP servers from misc/mcp/mcp.json, written to /etc/hermes/config.yaml
+# so every profile loads the same list. Browser MCP stays with
 # ensure_helium_browser (configure-browser-mcp.sh).
 ensure_mcps() {
-  echo "==> Refreshing guest Hermes MCP servers from misc/mcp/mcp.json..."
+  echo "==> Refreshing shared Hermes MCP servers from misc/mcp/mcp.json..."
   VM_NAME="$VM_NAME" bash "$SYNC_MANAGED_MCP" hermes
 }
 
