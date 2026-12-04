@@ -1441,11 +1441,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796317425,
-        "narHash": "sha256-nUuDbUfaHVB0wzQdZ1SjjCHNbWedteoQEqUE7tk7pWQ=",
+        "lastModified": 1796354167,
+        "narHash": "sha256-iZFsapEhrRlwHD/anuMq5lDRehUc3NGqgJsn7ZzrZdY=",
         "owner": "enesbala5",
         "repo": "prompt-library",
-        "rev": "cfc2a1b0bff6a1a3ff36803daf779545fab2adfe",
+        "rev": "8cc90aca35702a1107a207815037883960e5c826",
         "type": "github"
       },
       "original": {
@@ -1504,6 +1504,26 @@
         "type": "github"
       }
     },
+    "quickpost": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796355178,
+        "narHash": "sha256-9e7KRjiK8M291tTo7vwUehysR5otWJBx9OTIrBOC7zo=",
+        "owner": "enesbala5",
+        "repo": "quickpost",
+        "rev": "4d5171a4105bc01e0508e40a71f9496701cba1b2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "enesbala5",
+        "repo": "quickpost",
+        "type": "github"
+      }
+    },
     "quiet-md-nix": {
       "inputs": {
         "nixpkgs": [
@@ -1553,6 +1573,7 @@
         "pi": "pi",
         "plasma-manager": "plasma-manager",
         "prompt-library": "prompt-library",
+        "quickpost": "quickpost",
         "quiet-md-nix": "quiet-md-nix",
         "stylix": "stylix",
         "vicinae": "vicinae",

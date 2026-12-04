@@ -16,6 +16,6 @@ end)
 -- hypridle handles locking and display wake around suspend.
 
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(menu))
-hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("~/dev/quickpost/scripts/quickpost toggle"))
+hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("quickpost toggle"))
 hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("wofi --show run"))
 hl.bind(mainMod .. " + TAB", hl.dsp.exec_cmd("vicinae vicinae://launch/wm/switch-windows"))

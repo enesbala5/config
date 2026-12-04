@@ -14,24 +14,15 @@
   # NixOS / System
   # ------------------------------------------------------------------------------------------
 
-  age.secrets =
-    let
-      registered = import ../../secrets/secrets.nix;
-      # Allow first-time setup with manage-secret before the ciphertext exists.
-      optional = [ "zernio-secrets.json.age" ];
-      secrets = removeAttrs registered (
-        builtins.filter (name: !builtins.pathExists ../../secrets/${name}) optional
-      );
-    in
-    lib.mapAttrs' (
-      name: attrs:
-      lib.nameValuePair (lib.removeSuffix ".age" name) {
-        file = ../../secrets/${name};
-        owner = attrs.owner or "root";
-        group = attrs.group or "root";
-        mode = attrs.mode or "0400";
-      }
-    ) secrets;
+  age.secrets = lib.mapAttrs' (
+    name: attrs:
+    lib.nameValuePair (lib.removeSuffix ".age" name) {
+      file = ../../secrets/${name};
+      owner = attrs.owner or "root";
+      group = attrs.group or "root";
+      mode = attrs.mode or "0400";
+    }
+  ) (import ../../secrets/for-host.nix { inherit lib hostname; });
 
   nix = {
     package = unstable.nixVersions.latest;

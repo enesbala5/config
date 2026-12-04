@@ -53,13 +53,11 @@ type ModeName = "normal" | "plan" | "ask";
 
 const MODE_ORDER: ModeName[] = ["normal", "plan", "ask"];
 
-const READ_ONLY_TOOLS = ["read", "grep", "find", "ls"];
-const PLAN_TOOLS = [...READ_ONLY_TOOLS, "bash", "questionnaire"];
-const ASK_TOOLS = [...READ_ONLY_TOOLS, "questionnaire"];
+const READ_ONLY_TOOLS = ["read", "grep", "find", "ls", "bash", "questionnaire"];
 const DEFAULT_NORMAL_TOOLS = ["read", "bash", "edit", "write"];
 
 const WRITE_TOOLS = new Set<string>(["edit", "write"]);
-const MANAGED_TOOLS = new Set<string>([...READ_ONLY_TOOLS, "bash", "edit", "write", "questionnaire"]);
+const MANAGED_TOOLS = new Set<string>([...READ_ONLY_TOOLS, ...WRITE_TOOLS]);
 
 const MODE_CONTEXT_PREFIX = "modes-context:";
 const EXEC_CONTEXT_TYPE = "modes-exec-context";
@@ -106,6 +104,7 @@ You are in ASK mode. Answer the user's questions clearly and accurately.
 
 Restrictions:
 - Built-in edit and write tools are disabled
+- Bash is restricted to an allowlist for read-only inspection
 - Do NOT modify files, run mutating commands, or start implementing
 - You may read and search files to ground your answers in the actual code
 
@@ -363,8 +362,7 @@ export default function modesExtension(pi: ExtensionAPI): void {
 		}
 
 		const base = toolsBeforeMode.filter((name) => !WRITE_TOOLS.has(name));
-		const extra = mode === "plan" ? PLAN_TOOLS : ASK_TOOLS;
-		pi.setActiveTools(uniqueToolNames([...base, ...extra]));
+		pi.setActiveTools(uniqueToolNames([...base, ...READ_ONLY_TOOLS]));
 	}
 
 	function updateStatus(ctx: ExtensionContext): void {
@@ -582,7 +580,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 
 		if (event.toolName === "bash") {
 			const command = String(event.input.command ?? "");
-			if (mode === "ask" || !isSafeCommand(command)) {
+			if (!isSafeCommand(command)) {
 				return {
 					block: true,
 					reason: `${mode} mode: command blocked (read-only). Command: ${command}`,

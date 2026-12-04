@@ -4,10 +4,10 @@
 -- so Alt+Tab/cyclenext swaps windows without a resize.
 hl.workspace_rule({ workspace = "1", layout = "monocle" })
 
--- Playwright MCP uses its own dedicated Helium instance (see
--- scripts/browser/playwright-helium.sh), parked on workspace 11 at launch.
--- Agent pages are tabs in that one window, so no window rules or hooks are
--- needed to keep them away from the human's workspaces.
+-- Playwright MCP uses the shared automation browser (browser-cdp.service,
+-- started by `manage-browser on`), parked on workspace 11 at launch. Agent
+-- pages are tabs in that one window, so no window rules or hooks are needed to
+-- keep them away from the human's workspaces.
 
 -- Anonymous on purpose. Named rules run first, so a named base rule would beat
 -- the later anonymous profile overrides.
@@ -51,7 +51,7 @@ hl.window_rule({
 	animation = "slide right",
 })
 
--- Quickpost: Vicinae-style blur/dim and no animation, above the 26 px Waybar.
+-- Quickpost: Vicinae-style blur and no animation, above the 26 px Waybar.
 -- The app supplies the 85% alpha surface; unlike Vicinae it is a regular window.
 hl.window_rule({
 	name = "quickpost-composer",
@@ -65,7 +65,6 @@ hl.window_rule({
 	rounding = 0,
 	no_shadow = true,
 	no_blur = false,
-	dim_around = true,
 	no_anim = true,
 })
 
@@ -152,7 +151,6 @@ hl.layer_rule({
 	blur = true,
 	blur_popups = true,
 	ignore_alpha = 0,
-	dim_around = true,
 	no_anim = true,
 })
 
@@ -160,14 +158,12 @@ hl.layer_rule({
 	match = { namespace = "chrome" },
 	blur = true,
 	ignore_alpha = 0,
-	dim_around = true,
 })
 
 hl.layer_rule({
 	match = { namespace = "^(affinity.exe)" },
 	blur = true,
 	ignore_alpha = 0,
-	dim_around = true,
 })
 
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0 })

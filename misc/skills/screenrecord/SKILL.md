@@ -18,11 +18,11 @@ through a video-authoring workflow. Edited promos/captions are separate work.
 
 | Need | Route |
 |---|---|
-| One web-page screenshot, element, or full page | Existing browser screenshot API (`page.screenshot` / `locator.screenshot`); see sibling `playwright/SKILL.md` |
+| One web-page screenshot, element, or full page | Existing browser screenshot API (`page.screenshot` / `locator.screenshot`); see sibling `browser/SKILL.md` |
 | One desktop/window screenshot | `hypruse desktop`, then `hypruse screenshot --window ADDR --out PATH`; see sibling `hypruse/SKILL.md` |
 | Desktop/browser chrome, monitor, or region video | This CLI's native `wl-screenrec` backend |
 | Isolated app video without taking focus | This CLI's **sampled** grim + FFmpeg window backend |
-| Existing browser-test video/trace | Reuse it; see sibling `helium-browser/SKILL.md` for that environment |
+| Existing browser-test video/trace | Reuse it; see sibling `browser/SKILL.md` for that environment |
 
 Playwright `recordVideo` must be configured when **creating a browser context**;
 it cannot be enabled retroactively on an existing CDP-attached context. Do not

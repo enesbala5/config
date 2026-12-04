@@ -73,6 +73,15 @@
 			"env": {},
 			"enabled": true
 		},
+		"Karakeep": {
+			"command": "/home/e/config/scripts/utilities/mcp-http.sh",
+			"args": [
+				"https://mcp.enesbala.com/karakeep",
+				"Authorization: Bearer ${MCP_ENESBALA_TOKEN}"
+			],
+			"env": {},
+			"enabled": true
+		},
 		"openseo": {
 			"url": "https://openseo.enesbala.com/mcp",
 			"enabled": true
@@ -129,8 +138,11 @@
 			"enabled": true
 		},
 		"playwright": {
-			"command": "/home/e/config/scripts/browser/playwright-mcp.sh",
-			"args": [],
+			"command": "/etc/profiles/per-user/e/bin/manage-browser",
+			"args": [
+				"mcp",
+				"stdio"
+			],
 			"env": {},
 			"enabled": true
 		},

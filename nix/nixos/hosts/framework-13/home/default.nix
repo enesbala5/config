@@ -17,10 +17,12 @@
     ../../../modules/home/programs/antseed
     ../../../modules/home/programs/local-ai
     ../../../modules/home/programs/prompt-library.nix
+    ../../../modules/home/programs/quickpost.nix
   ];
 
   config = {
     modules.home.opencode.enable = true;
+    modules.home.quickpost.enable = true;
     modules.home.promptLibrary = {
       enable = true;
       pi.enable = true;
@@ -61,7 +63,12 @@
         prefix = "${data.configDirectory}/scripts/utilities";
         entries = {
           manage-sunshine = "manage-sunshine.sh";
-          manage-browser = "manage-browser.sh";
+          # `manage-browser mcp stdio` is the harness MCP command, so npx must
+          # resolve even from a client's minimal PATH.
+          manage-browser = {
+            script = "manage-browser.sh";
+            runtimeInputs = [ pkgs.nodejs ];
+          };
           reload-hyprlock = "reload-hyprlock.sh";
           clear-monitor-config = "clear-monitor-lua.sh";
           toggle-polarity = "toggle-polarity.sh";
