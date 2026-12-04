@@ -1441,11 +1441,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796317425,
-        "narHash": "sha256-nUuDbUfaHVB0wzQdZ1SjjCHNbWedteoQEqUE7tk7pWQ=",
+        "lastModified": 1796354167,
+        "narHash": "sha256-iZFsapEhrRlwHD/anuMq5lDRehUc3NGqgJsn7ZzrZdY=",
         "owner": "enesbala5",
         "repo": "prompt-library",
-        "rev": "cfc2a1b0bff6a1a3ff36803daf779545fab2adfe",
+        "rev": "8cc90aca35702a1107a207815037883960e5c826",
         "type": "github"
       },
       "original": {
