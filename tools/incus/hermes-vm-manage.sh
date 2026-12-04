@@ -17,8 +17,12 @@ SKILLS_PATH="${SKILLS_PATH:-$(dirname "$0")/../../misc/skills}"
 # local dirs (~/.hermes/skills or profiles/<name>/skills) are NOT the target —
 # those are per-profile and would hide pushed skills from other profiles.
 GUEST_SHARED_SKILLS="${GUEST_SHARED_SKILLS:-/root/.hermes/shared-skills}"
-# Shared helper that syncs a local tree into the guest (used for both trees).
+# Shared helpers. Skills stay on GUEST_SHARED_SKILLS (skills.external_dirs).
+# This does not switch Hermes onto a cached config worktree; that path is not
+# what this lifecycle script pushes, and the live guest config was not read here.
 PUSH_FILES="${PUSH_FILES:-$(dirname "$0")/utils/push-files.sh}"
+SYNC_MANAGED_SKILLS="${SYNC_MANAGED_SKILLS:-$(dirname "$0")/utils/sync-managed-skills.sh}"
+SYNC_MANAGED_MCP="${SYNC_MANAGED_MCP:-$(dirname "$0")/utils/sync-managed-mcp.sh}"
 PROFILE_CPU="${PROFILE_CPU:-2}"
 PROFILE_MEMORY="${PROFILE_MEMORY:-4GiB}"
 # Keep in sync with hosts/home-server/default.nix (guestIps) and the
@@ -31,7 +35,7 @@ STATIC_IP="${STATIC_IP:-10.0.100.174}"
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  hermes-vm-manage.sh [--vm-name <name>] [--static-ip <addr|dynamic>] start|stop|status|logs|push-secrets|push-skills|launch|shell
+  hermes-vm-manage.sh [--vm-name <name>] [--static-ip <addr|dynamic>] start|stop|status|logs|push-secrets|push-skills|push-mcps|launch|shell
 
 Options:
   --vm-name <name>    Instance to manage (default: hermes-agent, or $VM_NAME).
@@ -187,14 +191,21 @@ EOF
   incus exec "$VM_NAME" -- systemctl daemon-reload
 }
 
-# Sync the Hermes-only skills tree and the shared misc/skills tree into the
-# guest's shared skills dir (skills.external_dirs → GUEST_SHARED_SKILLS), so
-# every Hermes profile sees them. Both trees are pushed to the same destination;
-# each source is a directory of <name>/SKILL.md bundles.
+# Sync misc/skills and tools/hermes-skills into the shared skills dir
+# (skills.external_dirs → GUEST_SHARED_SKILLS). Profile skill dirs are not
+# touched. Names removed from both trees are deleted when they were recorded
+# in <dest>/.config-origin. See tools/incus/README.md.
 ensure_skills() {
   echo "==> Refreshing guest Hermes shared skills (${GUEST_SHARED_SKILLS})..."
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$HERMES_SKILLS_PATH" "$GUEST_SHARED_SKILLS"
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$SKILLS_PATH" "$GUEST_SHARED_SKILLS"
+  VM_NAME="$VM_NAME" PUSH_FILES="$PUSH_FILES" bash "$SYNC_MANAGED_SKILLS" \
+    "$GUEST_SHARED_SKILLS" "$HERMES_SKILLS_PATH" "$SKILLS_PATH"
+}
+
+# Remote MCP servers from misc/mcp/mcp.json. Browser MCP stays with
+# ensure_helium_browser (configure-browser-mcp.sh).
+ensure_mcps() {
+  echo "==> Refreshing guest Hermes MCP servers from misc/mcp/mcp.json..."
+  VM_NAME="$VM_NAME" bash "$SYNC_MANAGED_MCP" hermes
 }
 
 # Host Helium Playwright MCP + recording mount. Cloud-init only covers first boot.
@@ -288,6 +299,7 @@ cmd_start() {
   ensure_oh_start
   ensure_skills
   ensure_helium_browser
+  ensure_mcps
   incus exec "$VM_NAME" -- systemctl enable --now hermes-agent hermes-dashboard hermes-serve
   incus exec "$VM_NAME" -- systemctl restart hermes-agent hermes-dashboard hermes-serve
 }
@@ -387,6 +399,7 @@ case "$ACTION" in
   shell) incus shell "$VM_NAME" ;;
   push-secrets) push_secrets ;;
   push-skills) ensure_skills ;;
+  push-mcps) ensure_mcps ;;
   -h|--help|"") usage; exit 0 ;;
   *) echo "Unknown argument: $ACTION" >&2; usage; exit 1 ;;
 esac
