@@ -1,6 +1,6 @@
 {
   "lastChangelogVersion": "1.7.0",
-  "defaultProvider": "openai-secondary",
+  "defaultProvider": "openai",
   "defaultModel": "gpt-6.2-sol",
   "enabledModels": [
     "deepseek/deepseek-flash",
@@ -16,7 +16,9 @@
   "quietStartup": true,
   "tuiMode": "fullscreen",
   "packages": [],
-  "extensions": ["~/config/tools/pi/agent/extensions/compact-tools.ts"],
+  "extensions": [
+    "~/config/tools/pi/agent/extensions/compact-tools.ts"
+  ],
   "prompts": [
     "~/config/tools/pi/agent/prompts",
     "private-prompts"
