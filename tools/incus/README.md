@@ -15,9 +15,17 @@ The scripts use the local `incus` client. They do not SSH.
 | OpenHands | `misc/skills` | `/root/.agents/skills` |
 | Hermes | `misc/skills` and `tools/hermes-skills` | `/root/.hermes/shared-skills` |
 
-Hermes still receives a copy in `shared-skills` (`skills.external_dirs`). This
-repo does not point Hermes at a cached git worktree. Profile skill directories
-(`~/.hermes/skills`, `profiles/<name>/skills`) are not scanned.
+Hermes reads `skills.external_dirs` from each profile's own `config.yaml`, not
+from a shared overlay. `push-skills` copies the repo into `shared-skills` and
+sets that list on the default profile and every named profile to:
+
+- `/root/.hermes/shared-skills`
+- `/root/.hermes/extra-skills`
+
+The cached git checkout under `/root/.hermes/cache/repos/` is not a skill
+source. `extra-skills` stays because it holds guest-local bundles this repo
+does not ship. Profile skill directories (`~/.hermes/skills`,
+`profiles/<name>/skills`) are not scanned.
 
 A skill is a top-level directory that contains `SKILL.md`. The guest file
 `<dest>/.config-origin` lists the names last pushed. The next sync deletes a
@@ -64,14 +72,20 @@ left in place. The catalog file in git keeps the placeholders.
 
 | Guest | Config | Origin list |
 | --- | --- | --- |
-| Hermes | `/root/.hermes/config.yaml` `mcp_servers` | `/root/.hermes/.config-mcp-origin` |
-| OpenHands | `/root/.openhands/mcp.json` `mcpServers` | `/root/.openhands/.config-mcp-origin` |
+| Hermes | `/etc/hermes/config.yaml` `mcp_servers` | `/etc/hermes/.config-mcp-origin` |
+| OpenHands | `/root/.openhands/mcp.json` `mcpServers`, mirrored into `settings.json` `agent_settings.mcp_config` | `/root/.openhands/.config-mcp-origin` |
+
+Hermes merges `/etc/hermes/config.yaml` over every profile, and profiles do not
+inherit the default profile's config. The sync writes that one shared file.
+Servers that exist only on a profile are copied in, then `mcp_servers` is
+removed from the default config and from `profiles/*/config.yaml`. A catalog
+update replaces `url` and `headers` and leaves Hermes fields such as `auth`,
+`enabled`, and `tools` in place.
 
 Names on the origin list that leave the managed set are deleted. Servers never
 listed there (hand-configured in the guest) stay. The first MCP sync does not
-treat existing servers as managed. Hermes profile `config.yaml` files are not
-edited. OAuth-only URLs are registered as URLs; a guest may not be able to
-finish a browser login.
+treat existing servers as managed. OAuth-only URLs are registered as URLs; a
+guest may not be able to finish a browser login.
 
 `start` refreshes skills, then the browser MCP entry, then the catalog, so
 the browser entry is already present when catalog sync merges.
@@ -104,7 +118,7 @@ On the machine that runs Incus, after `push-skills` / `push-mcps`:
 incus exec byok-agent -- cat /root/.agents/skills/.config-origin
 incus exec hermes-agent -- cat /root/.hermes/shared-skills/.config-origin
 incus exec byok-agent -- python3 -c 'import json; print("\n".join(sorted(json.load(open("/root/.openhands/mcp.json"))["mcpServers"])))'
-incus exec hermes-agent -- python3 -c 'import yaml; print("\n".join(sorted((yaml.safe_load(open("/root/.hermes/config.yaml")) or {}).get("mcp_servers") or {})))'
+incus exec hermes-agent -- python3 -c 'import yaml; print("\n".join(sorted((yaml.safe_load(open("/etc/hermes/config.yaml")) or {}).get("mcp_servers") or {})))'
 incus exec hermes-agent -- python3 -c 'import yaml; d=yaml.safe_load(open("/root/.hermes/config.yaml")) or {}; print(d.get("skills", {}).get("external_dirs")); print(d.get("browser")); print((d.get("agent") or {}).get("disabled_toolsets"))'
 ```
 

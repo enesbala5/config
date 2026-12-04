@@ -2,13 +2,14 @@
 # Point a guest agent at the host automation-browser Playwright MCP.
 # Runs inside the guest (cloud-init or `incus exec`).
 #
-# hermes: registers the MCP server as `playwright`, pins `browser.backend: "off"`
-#   and adds `browser` to `agent.disabled_toolsets`. The disabled toolset is what
-#   removes Hermes' own browser stack in the guest — `backend: "off"` only swaps
-#   the Browser Use CLI driver for the built-in browser_* tools, which still need
-#   a local Chromium. The installer never overwrites an existing config.yaml, and
-#   this script re-runs on every first boot and every `hermes-vm-manage.sh start`,
-#   so the setting survives a VM rebuild.
+# hermes: registers the MCP server as `playwright` in /etc/hermes/config.yaml
+#   (merged over every profile), pins `browser.backend: "off"` and adds `browser`
+#   to `agent.disabled_toolsets` on the default profile config. The disabled
+#   toolset is what removes Hermes' own browser stack in the guest — `backend:
+#   "off"` only swaps the Browser Use CLI driver for the built-in browser_* tools,
+#   which still need a local Chromium. The installer never overwrites an existing
+#   config.yaml, and this script re-runs on every first boot and every
+#   `hermes-vm-manage.sh start`, so the setting survives a VM rebuild.
 # openhands: registers the MCP server only (/root/.openhands/mcp.json).
 set -euo pipefail
 
@@ -45,20 +46,45 @@ import yaml
 url = os.environ["HELIUM_MCP_URL"]
 name = os.environ["MCP_SERVER_NAME"]
 legacy_name = os.environ["LEGACY_MCP_SERVER_NAME"]
-path = Path("/root/.hermes/config.yaml")
-path.parent.mkdir(parents=True, exist_ok=True)
-data = {}
-if path.exists() and path.read_text().strip():
-    loaded = yaml.safe_load(path.read_text())
-    if not isinstance(loaded, dict):
-        raise SystemExit("refusing to edit /root/.hermes/config.yaml: not a mapping")
-    data = loaded
 
-servers = data.get("mcp_servers")
+def load_yaml(path):
+    if path.exists() and path.read_text().strip():
+        loaded = yaml.safe_load(path.read_text())
+        if not isinstance(loaded, dict):
+            raise SystemExit(f"refusing to edit {path}: not a mapping")
+        return loaded
+    return {}
+
+def save_yaml(path, data, mode):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    path.chmod(mode)
+
+# Shared MCP entry. Hermes merges this file over every profile.
+managed_path = Path("/etc/hermes/config.yaml")
+managed = load_yaml(managed_path)
+servers = managed.get("mcp_servers")
 if servers is None:
     servers = {}
 if not isinstance(servers, dict):
-    raise SystemExit("refusing to edit mcp_servers: not a mapping")
+    raise SystemExit("refusing to edit /etc/hermes/config.yaml mcp_servers: not a mapping")
+wanted_servers = dict(servers)
+current = wanted_servers.get(name)
+if isinstance(current, dict):
+    merged = dict(current)
+    merged["url"] = url
+    wanted_servers[name] = merged
+else:
+    wanted_servers[name] = {"url": url}
+# Drop the old name so an upgraded guest does not expose the same endpoint twice.
+wanted_servers.pop(legacy_name, None)
+if wanted_servers != servers:
+    managed["mcp_servers"] = wanted_servers
+    save_yaml(managed_path, managed, 0o600)
+
+# Default profile: browser backend and disabled toolset. Not the MCP map.
+path = Path("/root/.hermes/config.yaml")
+data = load_yaml(path)
 browser = data.get("browser")
 if browser is None:
     browser = {}
@@ -69,11 +95,6 @@ if agent is None:
     agent = {}
 if not isinstance(agent, dict):
     raise SystemExit("refusing to edit agent: not a mapping")
-
-wanted_servers = dict(servers)
-wanted_servers[name] = {"url": url}
-# Drop the old name so an upgraded guest does not expose the same endpoint twice.
-wanted_servers.pop(legacy_name, None)
 
 # "off" disables the Browser Use CLI driver — and silences the notice Hermes
 # prints when that CLI is absent, which it now is (the installer runs with
@@ -98,20 +119,13 @@ if "browser" not in wanted_disabled:
 wanted_agent = dict(agent)
 wanted_agent["disabled_toolsets"] = wanted_disabled
 
-# Every edit is desired state: rewrite (and back up) only on a real change.
-if (
-    wanted_servers != servers
-    or wanted_browser != browser
-    or wanted_agent != agent
-):
+if wanted_browser != browser or wanted_agent != agent:
     backup = path.with_name("config.yaml.bak-helium")
     if path.exists() and not backup.exists():
         backup.write_text(path.read_text())
-    data["mcp_servers"] = wanted_servers
     data["browser"] = wanted_browser
     data["agent"] = wanted_agent
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
-path.chmod(0o600)
+    save_yaml(path, data, 0o600)
 PY
     ;;
   openhands)

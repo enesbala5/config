@@ -152,6 +152,54 @@ class ApplyTests(unittest.TestCase):
         self.assertNotIn("twenty-crm", fresh["doc"]["mcpServers"])
         self.assertEqual(fresh["origin"], [])
 
+    def test_catalog_update_keeps_hermes_server_fields(self):
+        payload = guest_mcp.build_guest_payload(
+            catalog({"cloudflare": {"url": "https://mcp.cloudflare.com/mcp"}}),
+            {},
+        )
+        applied = guest_mcp.apply_managed(
+            {
+                "mcp_servers": {
+                    "cloudflare": {
+                        "url": "https://old.example/mcp",
+                        "auth": "oauth",
+                        "enabled": False,
+                        "tools": {"exclude": ["a", "b"]},
+                    }
+                }
+            },
+            "mcp_servers",
+            payload,
+            [],
+        )
+        server = applied["doc"]["mcp_servers"]["cloudflare"]
+        self.assertEqual(server["url"], "https://mcp.cloudflare.com/mcp")
+        self.assertEqual(server["auth"], "oauth")
+        self.assertFalse(server["enabled"])
+        self.assertEqual(server["tools"]["exclude"], ["a", "b"])
+        self.assertEqual(applied["written"], ["cloudflare"])
+
+    def test_fold_copies_hand_servers_and_strips_profiles(self):
+        managed, stripped = guest_mcp.fold_mcp_servers(
+            {"mcp_servers": {"openseo": {"url": "https://openseo.enesbala.com/mcp", "auth": "oauth"}}},
+            [
+                {
+                    "browser": {"inactivity_timeout": 120},
+                    "mcp_servers": {
+                        "openseo": {},
+                        "Twenty": {"url": "https://twenty.enesbala.com/mcp"},
+                        "playwright": {"url": "http://10.0.100.1:8931/mcp"},
+                    },
+                }
+            ],
+        )
+        servers = managed["mcp_servers"]
+        self.assertEqual(servers["openseo"]["auth"], "oauth")
+        self.assertEqual(servers["Twenty"]["url"], "https://twenty.enesbala.com/mcp")
+        self.assertIn("playwright", servers)
+        self.assertNotIn("mcp_servers", stripped[0])
+        self.assertEqual(stripped[0]["browser"]["inactivity_timeout"], 120)
+
     def test_disabled_server_is_pruned_when_it_was_synced(self):
         payload = guest_mcp.build_guest_payload(
             catalog({"figma": {"url": "https://mcp.figma.com/mcp", "enabled": False}}),
@@ -165,6 +213,51 @@ class ApplyTests(unittest.TestCase):
         )
         self.assertNotIn("figma", applied["doc"]["mcp_servers"])
         self.assertEqual(applied["pruned"], ["figma"])
+
+
+class OpenHandsSettingsTests(unittest.TestCase):
+    def test_bearer_header_becomes_bearer_auth_and_unknown_servers_stay(self):
+        projected = guest_mcp.project_openhands_mcp_config(
+            {
+                "github": {
+                    "url": "https://api.githubcopilot.com/mcp/",
+                    "transport": "http",
+                    "enabled": True,
+                    "auth": {"strategy": "api_key", "value": "keep-me"},
+                }
+            },
+            {
+                "astro-docs": {"url": "https://mcp.docs.astro.build/mcp"},
+                "twenty-crm": {
+                    "url": "https://twenty.enesbala.com/mcp",
+                    "headers": {"Authorization": "Bearer test-token"},
+                },
+            },
+            [],
+        )
+        self.assertEqual(projected["github"]["auth"]["value"], "keep-me")
+        self.assertEqual(projected["astro-docs"]["auth"], {"strategy": "none"})
+        self.assertEqual(projected["astro-docs"]["transport"], "http")
+        self.assertEqual(projected["twenty-crm"]["auth"]["value"], "test-token")
+        self.assertNotIn("test-token", json.dumps(projected["astro-docs"]))
+
+    def test_prune_drops_a_managed_name_and_keeps_oauth_on_the_same_url(self):
+        projected = guest_mcp.project_openhands_mcp_config(
+            {
+                "retired": {"url": "https://retired.test/mcp", "transport": "http"},
+                "cloudflare": {
+                    "url": "https://mcp.cloudflare.com/mcp",
+                    "transport": "http",
+                    "enabled": False,
+                    "auth": {"strategy": "oauth2", "state": {"ok": True}},
+                },
+            },
+            {"cloudflare": {"url": "https://mcp.cloudflare.com/mcp"}},
+            ["retired"],
+        )
+        self.assertNotIn("retired", projected)
+        self.assertEqual(projected["cloudflare"]["auth"]["strategy"], "oauth2")
+        self.assertFalse(projected["cloudflare"]["enabled"])
 
 
 class FileSyncTests(unittest.TestCase):

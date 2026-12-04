@@ -6,6 +6,12 @@ resolved URL servers into the guest config and prunes names this helper
 previously recorded. Hand-configured servers that were never recorded stay.
 playwright and helium-browser stay owned by configure-browser-mcp.sh.
 
+Hermes writes the shared file /etc/hermes/config.yaml. Hermes merges that file
+over every profile, so one mcp_servers map is what every profile loads. Servers
+that exist only in a profile config are copied in first, then those profile
+copies are removed. Extra keys Hermes stores on a server (auth, enabled, tool
+filters) stay when the catalog updates the URL.
+
 Run inside the guest by tools/incus/utils/sync-managed-mcp.sh. The summary on
 stdout names servers and skip reasons. It does not print URLs or header values.
 """
@@ -28,8 +34,8 @@ VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 ROLES = {
     "hermes": {
-        "config": "/root/.hermes/config.yaml",
-        "origin": "/root/.hermes/.config-mcp-origin",
+        "config": "/etc/hermes/config.yaml",
+        "origin": "/etc/hermes/.config-mcp-origin",
         "key": "mcp_servers",
         "format": "yaml",
     },
@@ -204,8 +210,16 @@ def apply_managed(doc, key, payload, origin):
     for name, spec in payload["upsert"].items():
         if name in BROWSER_NAMES:
             continue
-        if servers.get(name) != spec:
-            servers[name] = spec
+        # Catalog entries are url + optional headers. Hermes also stores auth,
+        # enabled, and tool filters on the same object; keep those.
+        existing = servers.get(name)
+        if isinstance(existing, dict):
+            merged = dict(existing)
+            merged.update(spec)
+        else:
+            merged = dict(spec)
+        if existing != merged:
+            servers[name] = merged
             written.append(name)
 
     retained = sorted(name for name in payload["blocked"] if name in origin_set)
@@ -314,6 +328,82 @@ def save_origin(path, names):
     file.chmod(0o644)
 
 
+def hermes_profile_configs():
+    """Default profile plus each named profile. These files do not inherit each other."""
+    paths = []
+    default = Path("/root/.hermes/config.yaml")
+    if default.is_file():
+        paths.append(default)
+    root = Path("/root/.hermes/profiles")
+    if root.is_dir():
+        for child in sorted(root.iterdir()):
+            config = child / "config.yaml"
+            if child.is_dir() and child.name != ".deleted" and config.is_file():
+                paths.append(config)
+    return paths
+
+
+def fold_mcp_servers(managed_doc, profile_docs):
+    """Copy profile-only MCP servers into the shared map.
+
+    The shared entry wins when both sides have the same name. Returns the
+    updated managed document and profile documents with mcp_servers removed.
+    """
+    if not isinstance(managed_doc, dict):
+        raise SystemExit("managed Hermes config is not an object")
+    servers = managed_doc.get("mcp_servers")
+    if servers is None:
+        servers = {}
+    if not isinstance(servers, dict):
+        raise SystemExit("refusing to edit mcp_servers: not an object")
+    servers = dict(servers)
+    stripped = []
+    for doc in profile_docs:
+        if not isinstance(doc, dict):
+            raise SystemExit("Hermes profile config is not an object")
+        current = doc.get("mcp_servers")
+        if isinstance(current, dict):
+            for name, spec in current.items():
+                if name not in servers and isinstance(spec, dict):
+                    servers[name] = dict(spec)
+        elif current is not None:
+            raise SystemExit("refusing to fold mcp_servers: not an object")
+        kept = dict(doc)
+        kept.pop("mcp_servers", None)
+        stripped.append(kept)
+    updated = dict(managed_doc)
+    if servers or "mcp_servers" in managed_doc:
+        updated["mcp_servers"] = servers
+    return updated, stripped
+
+
+def fold_profile_mcp_into(managed_path):
+    """Move hand-added profile servers into the shared Hermes file."""
+    paths = hermes_profile_configs()
+    if not paths:
+        return
+    managed = load_config(managed_path, "yaml")
+    docs = [load_config(path, "yaml") for path in paths]
+    folded, _stripped = fold_mcp_servers(managed, docs)
+    if stable(managed.get("mcp_servers")) != stable(folded.get("mcp_servers")):
+        save_config(managed_path, folded, "yaml")
+
+
+def strip_profile_mcp():
+    """Drop per-profile mcp_servers now that the shared file is the source."""
+    import yaml
+
+    for path in hermes_profile_configs():
+        doc = load_config(path, "yaml")
+        if "mcp_servers" not in doc:
+            continue
+        mode = path.stat().st_mode & 0o777
+        kept = dict(doc)
+        kept.pop("mcp_servers", None)
+        path.write_text(yaml.safe_dump(kept, sort_keys=False))
+        path.chmod(mode)
+
+
 def sync_mcp(role, canonical, secrets, config_path, origin_path):
     spec = ROLES[role]
     payload = build_guest_payload(canonical, secrets)
@@ -338,6 +428,92 @@ def role_paths(role):
     if os.environ.get("GUEST_MCP_ORIGIN"):
         spec["origin"] = os.environ["GUEST_MCP_ORIGIN"]
     return spec
+
+
+OPENHANDS_SETTINGS = "/root/.openhands/settings.json"
+
+
+def openhands_mcp_entry(spec):
+    """Cursor-style {url, headers} to the settings.json mcp_config shape."""
+    if not isinstance(spec, dict) or not isinstance(spec.get("url"), str) or spec["url"] == "":
+        raise SystemExit("OpenHands MCP entry is missing a url")
+    entry = {
+        "url": spec["url"],
+        "transport": "http",
+        "enabled": True,
+        "auth": {"strategy": "none"},
+    }
+    headers = spec.get("headers") or {}
+    if not headers:
+        return entry
+    if not isinstance(headers, dict):
+        raise SystemExit("OpenHands MCP headers are not an object")
+    authorization = None
+    rest = {}
+    for key, value in headers.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise SystemExit("OpenHands MCP header is not a string")
+        if key.lower() == "authorization":
+            authorization = value
+        else:
+            rest[key] = value
+    if authorization and not rest and authorization.lower().startswith("bearer "):
+        entry["auth"] = {"strategy": "bearer", "value": authorization.split(" ", 1)[1]}
+    else:
+        combined = dict(rest)
+        if authorization:
+            combined["Authorization"] = authorization
+        entry["auth"] = {"strategy": "header", "headers": combined}
+    return entry
+
+
+def project_openhands_mcp_config(current, mcp_servers, pruned):
+    """Mirror mcp.json into the UI map. Names we did not write stay put."""
+    if current is None:
+        current = {}
+    if not isinstance(current, dict):
+        raise SystemExit("OpenHands mcp_config is not an object")
+    if not isinstance(mcp_servers, dict):
+        raise SystemExit("OpenHands mcpServers is not an object")
+    merged = dict(current)
+    for name in pruned:
+        merged.pop(name, None)
+    for name, spec in mcp_servers.items():
+        existing = merged.get(name)
+        projected = openhands_mcp_entry(spec)
+        if isinstance(existing, dict):
+            auth = existing.get("auth")
+            if (
+                isinstance(auth, dict)
+                and auth.get("strategy") == "oauth2"
+                and existing.get("url") == projected["url"]
+            ):
+                projected["auth"] = auth
+            if existing.get("url") == projected["url"] and "enabled" in existing:
+                projected["enabled"] = existing["enabled"]
+        merged[name] = projected
+    return merged
+
+
+def write_openhands_settings(mcp_servers, pruned):
+    path = Path(os.environ.get("OPENHANDS_SETTINGS", OPENHANDS_SETTINGS))
+    if not path.is_file():
+        print("note: OpenHands settings.json not found; the UI list was not updated")
+        return
+    settings = json.loads(path.read_text())
+    if not isinstance(settings, dict):
+        raise SystemExit("OpenHands settings.json is not an object")
+    agent = settings.get("agent_settings")
+    if not isinstance(agent, dict):
+        raise SystemExit("OpenHands settings.json has no agent_settings object")
+    updated = project_openhands_mcp_config(agent.get("mcp_config"), mcp_servers, pruned)
+    if stable(agent.get("mcp_config")) == stable(updated):
+        return
+    agent["mcp_config"] = updated
+    settings["agent_settings"] = agent
+    mode = path.stat().st_mode & 0o777
+    path.write_text(json.dumps(settings, indent=2) + "\n")
+    path.chmod(mode)
 
 
 def print_result(result):
@@ -370,7 +546,13 @@ def main(argv):
         "MCP secret overlay",
     )
     paths = role_paths(role)
+    if role == "hermes":
+        fold_profile_mcp_into(paths["config"])
     result = sync_mcp(role, canonical, {**secrets, **overlay}, paths["config"], paths["origin"])
+    if role == "hermes":
+        strip_profile_mcp()
+    if role == "openhands":
+        write_openhands_settings(result["doc"].get("mcpServers") or {}, result["pruned"])
     print_result(result)
 
 

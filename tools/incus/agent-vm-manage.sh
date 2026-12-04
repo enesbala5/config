@@ -182,8 +182,9 @@ ensure_skills() {
     /root/.agents/skills "$SKILLS_PATH"
 }
 
-# Remote MCP servers from misc/mcp/mcp.json. Browser MCP stays with
-# ensure_helium_browser (configure-browser-mcp.sh).
+# Remote MCP servers from misc/mcp/mcp.json. The UI reads settings.json
+# agent_settings.mcp_config, so the sync mirrors mcp.json into that map.
+# Browser MCP stays with ensure_helium_browser (configure-browser-mcp.sh).
 ensure_mcps() {
   echo "==> Refreshing guest OpenHands MCP servers from misc/mcp/mcp.json..."
   VM_NAME="$VM_NAME" bash "$SYNC_MANAGED_MCP" openhands
