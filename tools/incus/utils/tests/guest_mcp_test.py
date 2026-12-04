@@ -215,6 +215,51 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(applied["pruned"], ["figma"])
 
 
+class OpenHandsSettingsTests(unittest.TestCase):
+    def test_bearer_header_becomes_bearer_auth_and_unknown_servers_stay(self):
+        projected = guest_mcp.project_openhands_mcp_config(
+            {
+                "github": {
+                    "url": "https://api.githubcopilot.com/mcp/",
+                    "transport": "http",
+                    "enabled": True,
+                    "auth": {"strategy": "api_key", "value": "keep-me"},
+                }
+            },
+            {
+                "astro-docs": {"url": "https://mcp.docs.astro.build/mcp"},
+                "twenty-crm": {
+                    "url": "https://twenty.enesbala.com/mcp",
+                    "headers": {"Authorization": "Bearer test-token"},
+                },
+            },
+            [],
+        )
+        self.assertEqual(projected["github"]["auth"]["value"], "keep-me")
+        self.assertEqual(projected["astro-docs"]["auth"], {"strategy": "none"})
+        self.assertEqual(projected["astro-docs"]["transport"], "http")
+        self.assertEqual(projected["twenty-crm"]["auth"]["value"], "test-token")
+        self.assertNotIn("test-token", json.dumps(projected["astro-docs"]))
+
+    def test_prune_drops_a_managed_name_and_keeps_oauth_on_the_same_url(self):
+        projected = guest_mcp.project_openhands_mcp_config(
+            {
+                "retired": {"url": "https://retired.test/mcp", "transport": "http"},
+                "cloudflare": {
+                    "url": "https://mcp.cloudflare.com/mcp",
+                    "transport": "http",
+                    "enabled": False,
+                    "auth": {"strategy": "oauth2", "state": {"ok": True}},
+                },
+            },
+            {"cloudflare": {"url": "https://mcp.cloudflare.com/mcp"}},
+            ["retired"],
+        )
+        self.assertNotIn("retired", projected)
+        self.assertEqual(projected["cloudflare"]["auth"]["strategy"], "oauth2")
+        self.assertFalse(projected["cloudflare"]["enabled"])
+
+
 class FileSyncTests(unittest.TestCase):
     def test_openhands_json_round_trip_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:

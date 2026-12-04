@@ -73,7 +73,7 @@ left in place. The catalog file in git keeps the placeholders.
 | Guest | Config | Origin list |
 | --- | --- | --- |
 | Hermes | `/etc/hermes/config.yaml` `mcp_servers` | `/etc/hermes/.config-mcp-origin` |
-| OpenHands | `/root/.openhands/mcp.json` `mcpServers` | `/root/.openhands/.config-mcp-origin` |
+| OpenHands | `/root/.openhands/mcp.json` `mcpServers`, mirrored into `settings.json` `agent_settings.mcp_config` | `/root/.openhands/.config-mcp-origin` |
 
 Hermes merges `/etc/hermes/config.yaml` over every profile, and profiles do not
 inherit the default profile's config. The sync writes that one shared file.

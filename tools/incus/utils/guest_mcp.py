@@ -430,6 +430,92 @@ def role_paths(role):
     return spec
 
 
+OPENHANDS_SETTINGS = "/root/.openhands/settings.json"
+
+
+def openhands_mcp_entry(spec):
+    """Cursor-style {url, headers} to the settings.json mcp_config shape."""
+    if not isinstance(spec, dict) or not isinstance(spec.get("url"), str) or spec["url"] == "":
+        raise SystemExit("OpenHands MCP entry is missing a url")
+    entry = {
+        "url": spec["url"],
+        "transport": "http",
+        "enabled": True,
+        "auth": {"strategy": "none"},
+    }
+    headers = spec.get("headers") or {}
+    if not headers:
+        return entry
+    if not isinstance(headers, dict):
+        raise SystemExit("OpenHands MCP headers are not an object")
+    authorization = None
+    rest = {}
+    for key, value in headers.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise SystemExit("OpenHands MCP header is not a string")
+        if key.lower() == "authorization":
+            authorization = value
+        else:
+            rest[key] = value
+    if authorization and not rest and authorization.lower().startswith("bearer "):
+        entry["auth"] = {"strategy": "bearer", "value": authorization.split(" ", 1)[1]}
+    else:
+        combined = dict(rest)
+        if authorization:
+            combined["Authorization"] = authorization
+        entry["auth"] = {"strategy": "header", "headers": combined}
+    return entry
+
+
+def project_openhands_mcp_config(current, mcp_servers, pruned):
+    """Mirror mcp.json into the UI map. Names we did not write stay put."""
+    if current is None:
+        current = {}
+    if not isinstance(current, dict):
+        raise SystemExit("OpenHands mcp_config is not an object")
+    if not isinstance(mcp_servers, dict):
+        raise SystemExit("OpenHands mcpServers is not an object")
+    merged = dict(current)
+    for name in pruned:
+        merged.pop(name, None)
+    for name, spec in mcp_servers.items():
+        existing = merged.get(name)
+        projected = openhands_mcp_entry(spec)
+        if isinstance(existing, dict):
+            auth = existing.get("auth")
+            if (
+                isinstance(auth, dict)
+                and auth.get("strategy") == "oauth2"
+                and existing.get("url") == projected["url"]
+            ):
+                projected["auth"] = auth
+            if existing.get("url") == projected["url"] and "enabled" in existing:
+                projected["enabled"] = existing["enabled"]
+        merged[name] = projected
+    return merged
+
+
+def write_openhands_settings(mcp_servers, pruned):
+    path = Path(os.environ.get("OPENHANDS_SETTINGS", OPENHANDS_SETTINGS))
+    if not path.is_file():
+        print("note: OpenHands settings.json not found; the UI list was not updated")
+        return
+    settings = json.loads(path.read_text())
+    if not isinstance(settings, dict):
+        raise SystemExit("OpenHands settings.json is not an object")
+    agent = settings.get("agent_settings")
+    if not isinstance(agent, dict):
+        raise SystemExit("OpenHands settings.json has no agent_settings object")
+    updated = project_openhands_mcp_config(agent.get("mcp_config"), mcp_servers, pruned)
+    if stable(agent.get("mcp_config")) == stable(updated):
+        return
+    agent["mcp_config"] = updated
+    settings["agent_settings"] = agent
+    mode = path.stat().st_mode & 0o777
+    path.write_text(json.dumps(settings, indent=2) + "\n")
+    path.chmod(mode)
+
+
 def print_result(result):
     for item in result["skipped"]:
         print(f"note: skip {item['name']}: {item['reason']}")
@@ -465,6 +551,8 @@ def main(argv):
     result = sync_mcp(role, canonical, {**secrets, **overlay}, paths["config"], paths["origin"])
     if role == "hermes":
         strip_profile_mcp()
+    if role == "openhands":
+        write_openhands_settings(result["doc"].get("mcpServers") or {}, result["pruned"])
     print_result(result)
 
 
