@@ -65,6 +65,16 @@ if [[ -f "$state" && "$(cat "$state")" == active ]]; then exit 0; fi
 exit 1
 `, { mode: 0o755 });
   writeFileSync(join(root, 'calls'), '');
+  // Stand-in for npx: records argv and stays silent, so the stdio verb's stdout
+  // stays empty (that is the JSON-RPC channel).
+  writeFileSync(
+    join(root, 'npx'),
+    `#!${process.execPath}
+const fs = require('node:fs');
+fs.writeFileSync(process.env.TEST_ROOT + '/npx-calls', JSON.stringify(process.argv.slice(2)));
+`,
+    { mode: 0o755 },
+  );
   if (cdpActive) writeFileSync(join(root, 'state-browser-cdp.service'), 'active');
   if (mcpActive) writeFileSync(join(root, 'state-browser-mcp.service'), 'active');
   return {
@@ -75,6 +85,7 @@ exit 1
       timeout: 10000,
     }),
     calls: () => readFileSync(join(root, 'calls'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse),
+    npxCalls: () => JSON.parse(readFileSync(join(root, 'npx-calls'), 'utf8')),
   };
 }
 
@@ -178,6 +189,46 @@ test('a failed start is not reported as ON', (t) => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /mock systemd failure[\s\S]*Error:[\s\S]*mock journal diagnostics/);
   assert.doesNotMatch(result.stdout, /Automation browser is ON/);
+});
+
+test('url starts CDP and prints only the CDP URL', (t) => {
+  const f = fixture(t);
+  const result = f.run(['url']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'http://127.0.0.1:9333\n');
+  assert.match(result.stderr, /Automation browser is ON/);
+  assert.deepEqual(verbs(f.calls()), [
+    ['--user', 'start', 'browser-cdp.service'],
+  ]);
+});
+
+test('mcp stdio starts CDP, then attaches Playwright MCP without touching stdout', (t) => {
+  const f = fixture(t, {
+    conf: 'NEEDS_SESSION=0\nCDP_PORT=9333\nMCP_PACKAGE=@playwright/mcp@9.9.9\nMCP_OUTPUT_DIR=/tmp/recordings\nMCP_VIEWPORT=800x600\n',
+  });
+  const result = f.run(['mcp', 'stdio']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Automation browser is ON/);
+  assert.deepEqual(verbs(f.calls()), [
+    ['--user', 'start', 'browser-cdp.service'],
+  ]);
+  const args = f.npxCalls();
+  assert.deepEqual(args.slice(0, 2), ['-y', '@playwright/mcp@9.9.9']);
+  assert.equal(args[args.indexOf('--cdp-endpoint') + 1], 'http://127.0.0.1:9333');
+  assert.equal(args[args.indexOf('--output-dir') + 1], '/tmp/recordings');
+  assert.equal(args[args.indexOf('--viewport-size') + 1], '800x600');
+});
+
+test('mcp stdio passes extra arguments through and needs no MCP unit', (t) => {
+  const f = fixture(t, { MCP_INSTALLED: '0' });
+  const result = f.run(['mcp', 'stdio', '--executable-path', '/bin/helium']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, '');
+  assert.deepEqual(f.npxCalls().slice(-2), ['--executable-path', '/bin/helium']);
+  assert.deepEqual(verbs(f.calls()), [
+    ['--user', 'start', 'browser-cdp.service'],
+  ]);
 });
 
 test('status preserves systemctl exit status', (t) => {

@@ -7,15 +7,19 @@ mcp_unit=browser-mcp.service
 
 usage() {
   printf '%s\n' \
-    'Usage: manage-browser {on|off|status|restart|logs|help}' \
-    '       manage-browser mcp {on|off|status|restart|logs}' \
+    'Usage: manage-browser {on|off|status|restart|logs|url|help}' \
+    '       manage-browser mcp {on|off|status|restart|logs|stdio}' \
     '  on       Start the automation browser (CDP). Leaves MCP as-is.' \
     '  off      Stop MCP first, then CDP.' \
     '  restart  Restart CDP. If MCP was active, bring it back after CDP answers.' \
     '  status   Show unit state (nonzero when inactive).' \
     '  logs     Follow the journal (Ctrl-C does not stop the browser).' \
+    '  url      Start the browser if needed, then print only the CDP URL.' \
     '  mcp on   Start MCP, starting CDP first if it is down.' \
     '  mcp off  Stop MCP only. CDP stays up.' \
+    '  mcp stdio  Start CDP, then attach Playwright MCP over stdio. Stdout is' \
+    '           the JSON-RPC channel; progress goes to stderr. Extra arguments' \
+    '           are passed to @playwright/mcp.' \
     'The desk browser is not part of this command.'
 }
 
@@ -24,12 +28,20 @@ read_conf() {
   NEEDS_SESSION=0
   CDP_PORT=9222
   CDP_BACKEND_PORT=""
+  MCP_PACKAGE="@playwright/mcp"
+  MCP_CAPS="testing,devtools,storage"
+  MCP_OUTPUT_DIR=""
+  MCP_VIEWPORT="1280x720"
   [[ -f "$conf" ]] || return 0
   while IFS='=' read -r key value; do
     case "$key" in
       NEEDS_SESSION) NEEDS_SESSION="$value" ;;
       CDP_PORT) CDP_PORT="$value" ;;
       CDP_BACKEND_PORT) CDP_BACKEND_PORT="$value" ;;
+      MCP_PACKAGE) [[ -z "$value" ]] || MCP_PACKAGE="$value" ;;
+      MCP_CAPS) [[ -z "$value" ]] || MCP_CAPS="$value" ;;
+      MCP_OUTPUT_DIR) MCP_OUTPUT_DIR="$value" ;;
+      MCP_VIEWPORT) [[ -z "$value" ]] || MCP_VIEWPORT="$value" ;;
     esac
   done <"$conf"
   [[ -n "$CDP_BACKEND_PORT" ]] || CDP_BACKEND_PORT="$CDP_PORT"
@@ -203,6 +215,30 @@ browser_on() {
   start_cdp start
 }
 
+# CDP URL only, on stdout: for scripts that need the endpoint and nothing else.
+browser_url() {
+  browser_on >&2
+  printf 'http://127.0.0.1:%s\n' "$CDP_PORT"
+}
+
+# Attach-only Playwright MCP over stdio. Harnesses spawn this as their MCP
+# command; stdout is the JSON-RPC channel, so every message goes to stderr.
+mcp_stdio() {
+  local -a args=(
+    --cdp-endpoint "http://127.0.0.1:${CDP_BACKEND_PORT}"
+    --caps "$MCP_CAPS"
+    --save-session
+    --viewport-size "$MCP_VIEWPORT"
+  )
+  [[ -z "$MCP_OUTPUT_DIR" ]] || args+=(--output-dir "$MCP_OUTPUT_DIR")
+  if ! command -v npx >/dev/null 2>&1; then
+    printf 'Error: npx not found on PATH; Playwright MCP needs Node.js.\n' >&2
+    return 1
+  fi
+  browser_on >&2
+  exec npx -y "$MCP_PACKAGE" "${args[@]}" "$@"
+}
+
 browser_restart() {
   local mcp_was_active=0
   if mcp_installed && [[ "$(active_state "$mcp_unit")" == active ]]; then
@@ -310,6 +346,11 @@ follow_logs() {
 read_conf
 
 if [[ "${1:-help}" == mcp ]]; then
+  if [[ "${2:-help}" == stdio ]]; then
+    shift 2
+    mcp_stdio "$@"
+    exit $?
+  fi
   if (( $# > 2 )); then
     usage >&2
     exit 2
@@ -337,6 +378,7 @@ case "${1:-help}" in
   restart) browser_restart ;;
   status) show_status ;;
   logs) follow_logs ;;
+  url) browser_url ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

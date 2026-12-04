@@ -5,6 +5,11 @@ Karakeep. It is not the interactive desk browser. The binary is the module's
 `package` option; clients only use the CDP URL, so the package can be swapped
 without changing units or `manage-browser`.
 
+Everything browser-related goes through one CLI (`manage-browser`), one agent
+skill (`misc/skills/browser`), and one attach point per client: harnesses run
+`manage-browser mcp stdio`, guests dial the MCP daemon. Nothing in this setup
+launches a second browser or window.
+
 | Unit | Role |
 | --- | --- |
 | `browser-cdp.service` | The browser, its profile (`/var/lib/browser/profile`), and the loopback DevTools port |
@@ -37,20 +42,28 @@ manage-browser off
 manage-browser status
 manage-browser restart
 manage-browser logs
+manage-browser url
 manage-browser mcp on
 manage-browser mcp off
 manage-browser mcp status
 manage-browser mcp restart
 manage-browser mcp logs
+manage-browser mcp stdio
 ```
 
 | Command | Effect |
 | --- | --- |
 | `on` | Start CDP. Leave MCP as it was. |
 | `off` | Stop MCP (if installed), then CDP. |
+| `url` | Start CDP if needed, then print only the CDP URL on stdout (progress goes to stderr), for scripts. |
 | `mcp on` | Start CDP if needed, wait until `/json/version` answers, then start MCP. |
 | `mcp off` | Stop MCP. CDP stays up for Karakeep and other CDP clients. |
+| `mcp stdio` | Start CDP, then attach Playwright MCP over stdio. This is the MCP command harnesses spawn; stdout is the JSON-RPC channel and extra arguments go to `@playwright/mcp`. It reads the package, caps, output dir, and viewport from `manage.conf`, so it can never drift from the daemon. |
 | `restart` | Restart CDP. If MCP was active, start it again after CDP answers. |
+
+`mcp stdio` needs no systemd unit: a host with `mcp.enable = false` can still
+have harnesses attach. `manage-browser on` is idempotent, so concurrent clients
+all land in the same window.
 
 Headed hosts (`cdp.headless = false`) import the Hyprland session in
 `manage-browser on`, the same way Sunshine does. Run that command from a
@@ -65,6 +78,11 @@ Headless hosts skip the session import. The headed window is parked on
 login. `home-server` starts CDP proxy `0.0.0.0:9222` (browser backend
 `127.0.0.1:9223`) and MCP `10.0.100.1:8931` at boot. Guests keep using
 `http://10.0.100.1:8931/mcp`.
+
+Harness clients (`pi`, Cursor, Zed, OpenCode) register the same stdio command,
+`/etc/profiles/per-user/e/bin/manage-browser mcp stdio`, from
+`misc/mcp/mcp.json`. Guests get the HTTP daemon URL instead, written by
+`tools/incus/configure-browser-mcp.sh`.
 
 Karakeep should drop its Chrome sidecar and set:
 

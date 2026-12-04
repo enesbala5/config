@@ -19,7 +19,11 @@
     {
       prefix = "${data.configDirectory}/scripts/utilities";
       entries.manage-sunshine = "manage-sunshine.sh";
-      entries.manage-browser = "manage-browser.sh";
+      # npx must resolve: `manage-browser mcp stdio` is the guest/harness MCP command.
+      entries.manage-browser = {
+        script = "manage-browser.sh";
+        runtimeInputs = [ pkgs.nodejs ];
+      };
     }
     {
       prefix = "${data.configDirectory}/scripts/hosts/home-server/smartd";

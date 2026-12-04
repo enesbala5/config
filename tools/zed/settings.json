@@ -138,8 +138,11 @@
 			"enabled": true
 		},
 		"playwright": {
-			"command": "/home/e/config/scripts/browser/playwright-mcp.sh",
-			"args": [],
+			"command": "/etc/profiles/per-user/e/bin/manage-browser",
+			"args": [
+				"mcp",
+				"stdio"
+			],
 			"env": {},
 			"enabled": true
 		},

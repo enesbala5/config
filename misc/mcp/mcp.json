@@ -101,10 +101,10 @@
 			"description": "Penpot: design files, frames, components and tokens."
 		},
 		"playwright": {
-			"command": "/home/e/config/scripts/browser/playwright-mcp.sh",
-			"args": [],
+			"command": "/etc/profiles/per-user/e/bin/manage-browser",
+			"args": ["mcp", "stdio"],
 			"exposure": "deferred",
-			"description": "Browser automation over the running Helium CDP session."
+			"description": "Browser automation over the shared automation browser (attaches to the window on workspace 11; never launches one)."
 		},
 		"DbFlux": {
 			"command": "/etc/profiles/per-user/e/bin/dbflux",

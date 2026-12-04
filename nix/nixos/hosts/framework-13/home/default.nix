@@ -63,7 +63,12 @@
         prefix = "${data.configDirectory}/scripts/utilities";
         entries = {
           manage-sunshine = "manage-sunshine.sh";
-          manage-browser = "manage-browser.sh";
+          # `manage-browser mcp stdio` is the harness MCP command, so npx must
+          # resolve even from a client's minimal PATH.
+          manage-browser = {
+            script = "manage-browser.sh";
+            runtimeInputs = [ pkgs.nodejs ];
+          };
           reload-hyprlock = "reload-hyprlock.sh";
           clear-monitor-config = "clear-monitor-lua.sh";
           toggle-polarity = "toggle-polarity.sh";

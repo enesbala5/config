@@ -4,10 +4,10 @@
 -- so Alt+Tab/cyclenext swaps windows without a resize.
 hl.workspace_rule({ workspace = "1", layout = "monocle" })
 
--- Playwright MCP uses its own dedicated Helium instance (see
--- scripts/browser/playwright-helium.sh), parked on workspace 11 at launch.
--- Agent pages are tabs in that one window, so no window rules or hooks are
--- needed to keep them away from the human's workspaces.
+-- Playwright MCP uses the shared automation browser (browser-cdp.service,
+-- started by `manage-browser on`), parked on workspace 11 at launch. Agent
+-- pages are tabs in that one window, so no window rules or hooks are needed to
+-- keep them away from the human's workspaces.
 
 -- Anonymous on purpose. Named rules run first, so a named base rule would beat
 -- the later anonymous profile overrides.

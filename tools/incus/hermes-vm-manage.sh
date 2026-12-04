@@ -198,7 +198,7 @@ ensure_skills() {
 }
 
 # Host Helium Playwright MCP + recording mount. Cloud-init only covers first boot.
-# The helium-browser skill lives in misc/skills/ and is synced by ensure_skills.
+# The browser skill (misc/skills/browser) is synced by ensure_skills.
 ensure_helium_browser() {
   local root configure attach
   root="$(dirname "$0")"

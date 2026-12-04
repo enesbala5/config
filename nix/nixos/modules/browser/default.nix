@@ -367,6 +367,10 @@ in
       NEEDS_SESSION=${if cfg.cdp.headless then "0" else "1"}
       CDP_PORT=${toString cfg.cdp.port}
       CDP_BACKEND_PORT=${toString cdpBackendPort}
+      MCP_PACKAGE=@playwright/mcp@${cfg.mcp.playwrightMcpVersion}
+      MCP_CAPS=${cfg.mcp.caps}
+      MCP_OUTPUT_DIR=${cfg.mcp.recordingsPath}
+      MCP_VIEWPORT=${toString cfg.mcp.video.width}x${toString cfg.mcp.video.height}
     '';
 
     # Previous automation-browser state dir, moved once.
