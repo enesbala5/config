@@ -15,6 +15,12 @@
   # DaVinci Resolve moved here from framework-13 (this is the GPU host).
   modules.home.davinciResolve.enable = true;
 
+  # CLI only — no Grok Bot, no Cursor desktop (IDE stays on framework-13).
+  modules.home.grok = {
+    enable = true;
+    build.cli.enable = true;
+  };
+
   modules.home.commands = [
     {
       prefix = "${data.configDirectory}/scripts/utilities";

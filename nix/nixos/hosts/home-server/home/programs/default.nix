@@ -1,8 +1,6 @@
 {
   pkgs,
   config,
-  inputs,
-  system,
   unstable,
   data,
   ...
@@ -31,12 +29,9 @@
     # Unstable packages
     # ---
     ++ (with unstable; [
-    ])
-    # Flakes
-    # ---
-    ++ (with inputs; [
-      cursor-nix.packages.${system}.cursor-cli
     ]);
+  # Grok Build CLI (`agent` / `cursor-agent`) comes from modules.home.grok.build.cli —
+  # do not install cursor-nix.cursor-cli (Cursor-channel agent) or Cursor desktop here.
 
   programs = {
     ssh = {
