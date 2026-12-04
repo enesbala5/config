@@ -13,6 +13,9 @@
 // opencode is handled by nix: nix/nixos/modules/home/programs/opencode/mcp.nix reads
 // the canonical file at eval time and rewrites ${VAR} to {env:VAR}.
 //
+// Hermes and OpenHands guests are not targets here. Guest sync is
+// tools/incus/utils/sync-managed-mcp.sh, which reads this same mcp.json.
+//
 // Usage: mcp-sync.mjs [--check]
 
 import fs from "node:fs";

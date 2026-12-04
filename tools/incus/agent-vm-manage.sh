@@ -27,15 +27,18 @@ RULES_PATH="${RULES_PATH:-$(dirname "$0")/../../misc/rules}"
 # Zed/Cursor agent skills tree (misc/skills/<name>/SKILL.md), pushed to the
 # guest's OpenHands user-scope skills dir so every conversation has them.
 SKILLS_PATH="${SKILLS_PATH:-$(dirname "$0")/../../misc/skills}"
-# Shared helper that syncs a local tree into the guest.
+# Shared helpers. push-files is additive; skill and MCP sync prune names that
+# this repo previously recorded. See tools/incus/README.md.
 PUSH_FILES="${PUSH_FILES:-$(dirname "$0")/utils/push-files.sh}"
+SYNC_MANAGED_SKILLS="${SYNC_MANAGED_SKILLS:-$(dirname "$0")/utils/sync-managed-skills.sh}"
+SYNC_MANAGED_MCP="${SYNC_MANAGED_MCP:-$(dirname "$0")/utils/sync-managed-mcp.sh}"
 # Rule basenames not to push (space-separated). Empty by default.
 EXCLUDED_RULES="${EXCLUDED_RULES-}"
 
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  agent-vm-manage.sh [--static-ip <addr|dynamic>] start|stop|status|logs|push-secrets|push-rules|push-skills|launch
+  agent-vm-manage.sh [--static-ip <addr|dynamic>] start|stop|status|logs|push-secrets|push-rules|push-skills|push-mcps|launch
   agent-vm-manage.sh run --prompt TEXT [--repo URL] [--model ID]
   agent-vm-manage.sh run --prompt-file PATH [--repo URL] [--model ID]
   agent-vm-manage.sh shell
@@ -169,11 +172,22 @@ ensure_helium_browser() {
   incus exec "$VM_NAME" -- /usr/local/bin/configure-browser-mcp.sh openhands
 }
 
-# Sync every skill bundle from SKILLS_PATH (<name>/SKILL.md plus its supporting
-# files) into the guest's OpenHands user-scope skills dir (/root/.agents/skills).
+# Sync every skill bundle from SKILLS_PATH into /root/.agents/skills.
+# Loose rule *.md files in that directory are not skill dirs and are not
+# pruned. Guest-local skill dirs survive once .config-origin exists, unless
+# the first sync (no origin file yet) adopts them. See tools/incus/README.md.
 ensure_skills() {
   echo "==> Refreshing guest OpenHands skills (/root/.agents/skills)..."
-  VM_NAME="$VM_NAME" bash "$PUSH_FILES" "$SKILLS_PATH" /root/.agents/skills
+  VM_NAME="$VM_NAME" PUSH_FILES="$PUSH_FILES" bash "$SYNC_MANAGED_SKILLS" \
+    /root/.agents/skills "$SKILLS_PATH"
+}
+
+# Remote MCP servers from misc/mcp/mcp.json. The UI reads settings.json
+# agent_settings.mcp_config, so the sync mirrors mcp.json into that map.
+# Browser MCP stays with ensure_helium_browser (configure-browser-mcp.sh).
+ensure_mcps() {
+  echo "==> Refreshing guest OpenHands MCP servers from misc/mcp/mcp.json..."
+  VM_NAME="$VM_NAME" bash "$SYNC_MANAGED_MCP" openhands
 }
 
 # Refresh the OpenHands REST client from the repo. It is also embedded in the
@@ -198,6 +212,8 @@ ensure_oh_start() {
 # Cursor .mdc. The agent server runs as root with HOME=/root (see
 # nix/nixos/hosts/home-server/modules/incus-ai-agent/default.nix), so
 # ~/.agents/skills/ is the user scope that applies to every conversation.
+# Removals are not pruned: these loose files share the skills directory with
+# skill bundles, and Hermes has no rules sync. See tools/incus/README.md.
 ensure_rules() {
   local ext src base name seen
   local count=0 names=() excluded=($EXCLUDED_RULES)
@@ -295,6 +311,7 @@ cmd_start() {
   ensure_rules
   ensure_skills
   ensure_helium_browser
+  ensure_mcps
   incus exec "$VM_NAME" -- systemctl restart openhands-agent-server || true
   wait_for_agent_server
   incus exec "$VM_NAME" -- systemctl restart openhands-agent-canvas || true
@@ -422,6 +439,7 @@ case "$ACTION" in
   push-secrets) push_secrets ;;
   push-rules) ensure_rules ;;
   push-skills) ensure_skills ;;
+  push-mcps) ensure_mcps ;;
   -h|--help|"") usage; exit 0 ;;
   *) echo "Unknown argument: $ACTION" >&2; usage; exit 1 ;;
 esac

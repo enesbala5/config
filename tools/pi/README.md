@@ -47,7 +47,9 @@ each other:
 Pi cannot load `.mdc` (Cursor frontmatter). Cursor does not load
 `misc/agents/AGENTS.md`. OpenHands does not need a third edit:
 `tools/incus/agent-vm-manage.sh push-rules` copies `misc/rules/**/*.mdc` into
-the agent VM.
+the agent VM. That copy is additive. Hermes does not receive these rules.
+Guest skill and MCP sync, including removal, is documented in
+[`tools/incus/README.md`](../incus/README.md).
 
 Change or add an always-on rule in both files in the same edit. Current pairs:
 
