@@ -3,6 +3,7 @@
 
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -70,6 +71,7 @@ class PayloadTests(unittest.TestCase):
             payload["upsert"]["twenty-crm"]["headers"]["Authorization"],
             "Bearer test-token",
         )
+        self.assertNotIn("auth", payload["upsert"]["twenty-crm"])
         self.assertNotIn("test-token", json.dumps(payload["skipped"]))
 
     def test_real_catalog_matches_the_guest_filter(self):
@@ -93,6 +95,24 @@ class PayloadTests(unittest.TestCase):
         self.assertNotIn("figma", payload["eligible"])
         self.assertIn("configure-browser-mcp.sh", skipped["playwright"])
         self.assertNotIn("${", json.dumps(payload["upsert"]))
+        oauth = {
+            "axiom",
+            "brandfetch",
+            "cloudflare",
+            "coverlttr",
+            "elevenlabs",
+            "heygen",
+            "higgsfield",
+            "openseo",
+            "Polar",
+            "synthesia",
+            "treg",
+        }
+        self.assertTrue(oauth <= upsert)
+        for name in oauth:
+            self.assertEqual(payload["upsert"][name].get("auth"), "oauth", name)
+        for name in ("astro-docs", "3dassets"):
+            self.assertNotIn("auth", payload["upsert"][name])
 
 
 class ApplyTests(unittest.TestCase):
@@ -214,6 +234,46 @@ class ApplyTests(unittest.TestCase):
         self.assertNotIn("figma", applied["doc"]["mcp_servers"])
         self.assertEqual(applied["pruned"], ["figma"])
 
+    def test_oauth_catalog_sets_hermes_auth_and_keeps_enabled(self):
+        payload = guest_mcp.build_guest_payload(
+            catalog({"synthesia": {"url": "https://mcp.synthesia.io/mcp", "oauth": {}}}),
+            {},
+        )
+        applied = guest_mcp.apply_managed(
+            {
+                "mcp_servers": {
+                    "synthesia": {
+                        "url": "https://mcp.synthesia.io/mcp",
+                        "enabled": False,
+                        "tools": {"exclude": ["render"]},
+                    }
+                }
+            },
+            "mcp_servers",
+            payload,
+            [],
+        )
+        server = applied["doc"]["mcp_servers"]["synthesia"]
+        self.assertEqual(server["auth"], "oauth")
+        self.assertFalse(server["enabled"])
+        self.assertEqual(server["tools"]["exclude"], ["render"])
+
+    def test_openhands_file_does_not_store_the_hermes_auth_string(self):
+        payload = guest_mcp.build_guest_payload(
+            catalog({"synthesia": {"url": "https://mcp.synthesia.io/mcp", "oauth": {}}}),
+            {},
+        )
+        applied = guest_mcp.apply_managed(
+            {"mcpServers": {}},
+            "mcpServers",
+            payload,
+            [],
+        )
+        self.assertEqual(
+            applied["doc"]["mcpServers"]["synthesia"],
+            {"url": "https://mcp.synthesia.io/mcp"},
+        )
+
 
 class OpenHandsSettingsTests(unittest.TestCase):
     def test_bearer_header_becomes_bearer_auth_and_unknown_servers_stay(self):
@@ -257,7 +317,36 @@ class OpenHandsSettingsTests(unittest.TestCase):
         )
         self.assertNotIn("retired", projected)
         self.assertEqual(projected["cloudflare"]["auth"]["strategy"], "oauth2")
+        self.assertEqual(projected["cloudflare"]["auth"]["state"], {"ok": True})
         self.assertFalse(projected["cloudflare"]["enabled"])
+
+    def test_catalog_oauth_becomes_oauth2_without_wiping_a_finished_login(self):
+        projected = guest_mcp.project_openhands_mcp_config(
+            {
+                "synthesia": {
+                    "url": "https://mcp.synthesia.io/mcp",
+                    "transport": "http",
+                    "enabled": True,
+                    "auth": {"strategy": "none"},
+                },
+                "heygen": {
+                    "url": "https://mcp.heygen.com/mcp/v1/",
+                    "transport": "http",
+                    "enabled": True,
+                    "auth": {"strategy": "oauth2", "state": {"token": "keep"}},
+                },
+            },
+            {
+                "synthesia": {"url": "https://mcp.synthesia.io/mcp"},
+                "heygen": {"url": "https://mcp.heygen.com/mcp/v1/"},
+                "astro-docs": {"url": "https://mcp.docs.astro.build/mcp"},
+            },
+            [],
+            ["synthesia", "heygen"],
+        )
+        self.assertEqual(projected["synthesia"]["auth"], {"strategy": "oauth2"})
+        self.assertEqual(projected["heygen"]["auth"]["state"], {"token": "keep"})
+        self.assertEqual(projected["astro-docs"]["auth"], {"strategy": "none"})
 
 
 class FileSyncTests(unittest.TestCase):
@@ -288,6 +377,63 @@ class FileSyncTests(unittest.TestCase):
             self.assertEqual(second["written"], [])
             self.assertEqual(second["pruned"], [])
             self.assertFalse(second["config_changed"])
+
+    def test_real_catalog_writes_oauth_for_both_guests(self):
+        canonical = json.loads(REPO_MCP.read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            hermes_config = root / "config.yaml"
+            hermes_origin = root / "hermes-origin"
+            hermes = guest_mcp.sync_mcp("hermes", canonical, {}, hermes_config, hermes_origin)
+            hermes_servers = yaml.safe_load(hermes_config.read_text())["mcp_servers"]
+            self.assertEqual(hermes_servers["synthesia"]["auth"], "oauth")
+            self.assertEqual(hermes_servers["elevenlabs"]["auth"], "oauth")
+            self.assertNotIn("auth", hermes_servers["astro-docs"])
+            self.assertNotIn("headers", hermes_servers["synthesia"])
+            self.assertIn("synthesia", hermes["oauth_servers"])
+
+            oh_config = root / "mcp.json"
+            oh_origin = root / "oh-origin"
+            settings = root / "settings.json"
+            settings.write_text(
+                json.dumps(
+                    {
+                        "agent_settings": {
+                            "mcp_config": {
+                                "heygen": {
+                                    "url": "https://mcp.heygen.com/mcp/v1/",
+                                    "transport": "http",
+                                    "enabled": True,
+                                    "auth": {"strategy": "oauth2", "state": {"ok": True}},
+                                }
+                            }
+                        }
+                    }
+                )
+                + "\n"
+            )
+            os_environ = os.environ.get("OPENHANDS_SETTINGS")
+            os.environ["OPENHANDS_SETTINGS"] = str(settings)
+            try:
+                openhands = guest_mcp.sync_mcp("openhands", canonical, {}, oh_config, oh_origin)
+                guest_mcp.write_openhands_settings(
+                    openhands["doc"]["mcpServers"],
+                    openhands["pruned"],
+                    openhands["oauth_servers"],
+                )
+            finally:
+                if os_environ is None:
+                    os.environ.pop("OPENHANDS_SETTINGS", None)
+                else:
+                    os.environ["OPENHANDS_SETTINGS"] = os_environ
+            saved = json.loads(oh_config.read_text())["mcpServers"]
+            self.assertEqual(saved["synthesia"], {"url": "https://mcp.synthesia.io/mcp"})
+            self.assertNotIn("auth", saved["synthesia"])
+            ui = json.loads(settings.read_text())["agent_settings"]["mcp_config"]
+            self.assertEqual(ui["synthesia"]["auth"], {"strategy": "oauth2"})
+            self.assertEqual(ui["heygen"]["auth"]["state"], {"ok": True})
+            self.assertEqual(ui["astro-docs"]["auth"], {"strategy": "none"})
+            self.assertNotIn("twenty-crm", saved)
 
     def test_hermes_yaml_keeps_browser_settings(self):
         with tempfile.TemporaryDirectory() as tmp:

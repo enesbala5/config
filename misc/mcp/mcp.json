@@ -1,12 +1,14 @@
 {
-	"_comment": "Canonical MCP server list. Edit this file, then run scripts/utilities/mcp-sync.mjs. Secrets use ${VAR} placeholders resolved from /run/agenix/mcp-secrets.json (agenix) or the environment. Zed starts servers that have headers via scripts/utilities/mcp-http.sh, which fills ${VAR} when it connects. `enabled: false` hides a server from Zed/opencode; Cursor and pi keep the entry.",
+	"_comment": "Canonical MCP server list. Edit this file, then run scripts/utilities/mcp-sync.mjs. Secrets use ${VAR} placeholders resolved from /run/agenix/mcp-secrets.json (agenix) or the environment. Zed starts servers that have headers via scripts/utilities/mcp-http.sh, which fills ${VAR} when it connects. `enabled: false` hides a server from Zed/opencode; Cursor and pi keep the entry. An `oauth` object means the server uses OAuth instead of a static token: pi reads it, and guest sync writes Hermes `auth: oauth` and OpenHands `auth.strategy: oauth2`.",
 	"mcpServers": {
 		"cloudflare": {
 			"url": "https://mcp.cloudflare.com/mcp",
+			"oauth": {},
 			"description": "Cloudflare MCP server."
 		},
 		"heygen": {
 			"url": "https://mcp.heygen.com/mcp/v1/",
+			"oauth": {},
 			"description": "HeyGen: AI video creation and management."
 		},
 		"elevenlabs": {
@@ -16,18 +18,22 @@
 		},
 		"higgsfield": {
 			"url": "https://mcp.higgsfield.ai/mcp",
+			"oauth": {},
 			"description": "Higgsfield MCP server."
 		},
 		"synthesia": {
 			"url": "https://mcp.synthesia.io/mcp",
+			"oauth": {},
 			"description": "Synthesia: AI video creation and management."
 		},
 		"Polar": {
 			"url": "https://mcp.polar.sh/mcp/polar-mcp",
+			"oauth": {},
 			"description": "Polar billing: products, subscriptions, orders, customers."
 		},
 		"axiom": {
 			"url": "https://mcp.axiom.co/mcp",
+			"oauth": {},
 			"description": "Axiom observability: query logs, traces and datasets."
 		},
 		"Refero": {
@@ -46,6 +52,7 @@
 		},
 		"openseo": {
 			"url": "https://openseo.enesbala.com/mcp",
+			"oauth": {},
 			"description": "OpenSEO: keyword, backlink and SEO research."
 		},
 		"twenty-crm": {
@@ -57,6 +64,7 @@
 		},
 		"coverlttr": {
 			"url": "https://mcp.coverlttr.com/mcp",
+			"oauth": {},
 			"description": "Coverlttr production MCP: companies, templates, cover letters."
 		},
 		"coverlttr-dev": {
@@ -79,6 +87,7 @@
 		},
 		"brandfetch": {
 			"url": "https://mcp.brandfetch.io/mcp",
+			"oauth": {},
 			"description": "Brandfetch: brand search, logos, assets and firmographics (OAuth)."
 		},
 		"astro-docs": {
@@ -138,6 +147,7 @@
 		},
 		"treg": {
 			"url": "https://treg.to/mcp/",
+			"oauth": {},
 			"description": "Treg tool catalog and team tools MCP server."
 		}
 	}
