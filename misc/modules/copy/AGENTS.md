@@ -5,7 +5,7 @@ in `<config>/misc/guides/copy/`. This folder holds hard gates, intent entries, a
 from applying the guides to real work.
 
 This file holds the hard gates only: one intent, where records live, authority,
-approval, and the read-chain. Everything else is loaded per intent.
+approval, the read-chain, and the ban on slogans. Everything else is loaded per intent.
 
 ## Start here
 
@@ -45,6 +45,12 @@ This shared workspace holds no per-project state. Drafts, decisions and reviews 
 External backends are declared in `<config>/misc/modules/copy/providers/README.md`. "No external providers"
 is a valid declaration; a backend is added with `extend` (`target: provider`).
 Gates for using one live here, not in the provider docs.
+
+## Slogans
+
+Copy does not use slogans. A slogan is a short motto that could be reused unchanged on another page, with no specific reader, action, or proof. A headline or CTA that names one outcome for this reader is not a slogan.
+
+User decision: no lesson evidence.
 
 ## Authority
 
