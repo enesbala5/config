@@ -1369,6 +1369,62 @@
         "type": "github"
       }
     },
+    "opendesign": {
+      "inputs": {
+        "home-manager": "opendesign-home-manager",
+        "nixpkgs": "opendesign-nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796061257,
+        "narHash": "sha256-XJwMHu48Gg0n84RJrwowSLOq6c7uiEK/gZggF99oEho=",
+        "owner": "asnk-dev",
+        "repo": "opendesign",
+        "rev": "bf06ded10e71e5caec388f2bcbbe76502d9fd195",
+        "type": "github"
+      },
+      "original": {
+        "owner": "asnk-dev",
+        "repo": "opendesign",
+        "type": "github"
+      }
+    },
+    "opendesign-home-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "opendesign",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793757180,
+        "narHash": "sha256-gyV7AtCwLnOImcrfSETP4J3Ie96bz19DY47B7m7Y3HM=",
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "rev": "b787c48e2ec57a9d098f5c2721882a3bc1e16f97",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "type": "github"
+      }
+    },
+    "opendesign-nixpkgs": {
+      "locked": {
+        "lastModified": 1793968872,
+        "narHash": "sha256-UkRvgkc9N5VIZXRi/iKIQzJESpkWQ3x91IO4FcBPRYk=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "844481ba00931d75f527c108de0e6600cec1c6c2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "master",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "openscreen": {
       "inputs": {
         "nixpkgs": "nixpkgs_14"
@@ -1570,6 +1626,7 @@
         "nixpkgs-hyprland": "nixpkgs-hyprland",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "omacut": "omacut",
+        "opendesign": "opendesign",
         "openscreen": "openscreen",
         "pi": "pi",
         "plasma-manager": "plasma-manager",

@@ -75,6 +75,11 @@
       # Keep upstream's nixpkgs pin for its Electron and native helpers.
     };
 
+    opendesign = {
+      url = "github:asnk-dev/opendesign";
+      # Keep the desktop flake's tested nixpkgs pin for Electron and native modules.
+    };
+
     wlctl = {
       url = "github:aashish-thapa/wlctl/v0.1.10";
       inputs.nixpkgs.follows = "nixpkgs";
