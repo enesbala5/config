@@ -9,8 +9,11 @@ playwright and helium-browser stay owned by configure-browser-mcp.sh.
 Hermes writes the shared file /etc/hermes/config.yaml. Hermes merges that file
 over every profile, so one mcp_servers map is what every profile loads. Servers
 that exist only in a profile config are copied in first, then those profile
-copies are removed. Extra keys Hermes stores on a server (auth, enabled, tool
-filters) stay when the catalog updates the URL.
+copies are removed. A catalog `oauth` object with no headers becomes Hermes
+`auth: oauth`. The same servers become OpenHands `auth.strategy: oauth2` in
+settings.json. Extra keys Hermes stores on a server (enabled, tool filters,
+and an auth value the catalog does not set) stay when the catalog updates the
+URL.
 
 Run inside the guest by tools/incus/utils/sync-managed-mcp.sh. The summary on
 stdout names servers and skip reasons. It does not print URLs or header values.
@@ -167,6 +170,8 @@ def build_guest_payload(canonical, secrets):
             continue
         if headers:
             spec["headers"] = expand(headers, secrets)
+        elif isinstance(server.get("oauth"), dict):
+            spec["auth"] = "oauth"
         upsert[name] = spec
 
     eligible.sort()
@@ -210,14 +215,18 @@ def apply_managed(doc, key, payload, origin):
     for name, spec in payload["upsert"].items():
         if name in BROWSER_NAMES:
             continue
-        # Catalog entries are url + optional headers. Hermes also stores auth,
-        # enabled, and tool filters on the same object; keep those.
+        # Catalog entries are url, optional headers, and auth: oauth when the
+        # catalog has an oauth object. Hermes keeps enabled and tool filters.
+        # OpenHands mcp.json stays url + headers; settings.json carries oauth2.
         existing = servers.get(name)
+        stored = dict(spec)
+        if key == "mcpServers":
+            stored.pop("auth", None)
         if isinstance(existing, dict):
             merged = dict(existing)
-            merged.update(spec)
+            merged.update(stored)
         else:
-            merged = dict(spec)
+            merged = dict(stored)
         if existing != merged:
             servers[name] = merged
             written.append(name)
@@ -416,6 +425,9 @@ def sync_mcp(role, canonical, secrets, config_path, origin_path):
         save_origin(origin_path, applied["origin"])
         applied["origin_changed"] = True
     applied["skipped"] = payload["skipped"]
+    applied["oauth_servers"] = sorted(
+        name for name, spec in payload["upsert"].items() if spec.get("auth") == "oauth"
+    )
     return applied
 
 
@@ -467,8 +479,12 @@ def openhands_mcp_entry(spec):
     return entry
 
 
-def project_openhands_mcp_config(current, mcp_servers, pruned):
-    """Mirror mcp.json into the UI map. Names we did not write stay put."""
+def project_openhands_mcp_config(current, mcp_servers, pruned, oauth_servers=()):
+    """Mirror mcp.json into the UI map. Names we did not write stay put.
+
+    oauth_servers are catalog names whose settings auth is oauth2. An existing
+    oauth2 object on the same URL is kept, including its token state.
+    """
     if current is None:
         current = {}
     if not isinstance(current, dict):
@@ -476,11 +492,14 @@ def project_openhands_mcp_config(current, mcp_servers, pruned):
     if not isinstance(mcp_servers, dict):
         raise SystemExit("OpenHands mcpServers is not an object")
     merged = dict(current)
+    oauth_names = set(oauth_servers)
     for name in pruned:
         merged.pop(name, None)
     for name, spec in mcp_servers.items():
         existing = merged.get(name)
         projected = openhands_mcp_entry(spec)
+        if name in oauth_names and projected["auth"].get("strategy") == "none":
+            projected["auth"] = {"strategy": "oauth2"}
         if isinstance(existing, dict):
             auth = existing.get("auth")
             if (
@@ -495,7 +514,7 @@ def project_openhands_mcp_config(current, mcp_servers, pruned):
     return merged
 
 
-def write_openhands_settings(mcp_servers, pruned):
+def write_openhands_settings(mcp_servers, pruned, oauth_servers=()):
     path = Path(os.environ.get("OPENHANDS_SETTINGS", OPENHANDS_SETTINGS))
     if not path.is_file():
         print("note: OpenHands settings.json not found; the UI list was not updated")
@@ -506,7 +525,9 @@ def write_openhands_settings(mcp_servers, pruned):
     agent = settings.get("agent_settings")
     if not isinstance(agent, dict):
         raise SystemExit("OpenHands settings.json has no agent_settings object")
-    updated = project_openhands_mcp_config(agent.get("mcp_config"), mcp_servers, pruned)
+    updated = project_openhands_mcp_config(
+        agent.get("mcp_config"), mcp_servers, pruned, oauth_servers
+    )
     if stable(agent.get("mcp_config")) == stable(updated):
         return
     agent["mcp_config"] = updated
@@ -552,7 +573,11 @@ def main(argv):
     if role == "hermes":
         strip_profile_mcp()
     if role == "openhands":
-        write_openhands_settings(result["doc"].get("mcpServers") or {}, result["pruned"])
+        write_openhands_settings(
+            result["doc"].get("mcpServers") or {},
+            result["pruned"],
+            result.get("oauth_servers") or [],
+        )
     print_result(result)
 
 

@@ -79,13 +79,16 @@ Hermes merges `/etc/hermes/config.yaml` over every profile, and profiles do not
 inherit the default profile's config. The sync writes that one shared file.
 Servers that exist only on a profile are copied in, then `mcp_servers` is
 removed from the default config and from `profiles/*/config.yaml`. A catalog
-update replaces `url` and `headers` and leaves Hermes fields such as `auth`,
-`enabled`, and `tools` in place.
+update replaces `url` and `headers`. A catalog `oauth` object with no headers
+is written as Hermes `auth: oauth`. OpenHands `mcp.json` stays url and headers;
+the same names are mirrored into `settings.json` as `auth.strategy: oauth2`.
+An existing OpenHands `oauth2` object is kept when the URL is unchanged, so a
+finished login is not wiped. Hermes `enabled` and `tools` stay in place.
 
 Names on the origin list that leave the managed set are deleted. Servers never
 listed there (hand-configured in the guest) stay. The first MCP sync does not
-treat existing servers as managed. OAuth-only URLs are registered as URLs; a
-guest may not be able to finish a browser login.
+treat existing servers as managed. Writing `auth: oauth` does not complete the
+browser or device login; the guest still has to sign in once.
 
 `start` refreshes skills, then the browser MCP entry, then the catalog, so
 the browser entry is already present when catalog sync merges.
