@@ -190,6 +190,12 @@ work. Restart Pi to load the settings; the test command below also checks the
 composer widths and notice filter. The fixed header uses Pi 1.7's fullscreen
 layout; other renderers get a normal document header.
 
+## Session Tree
+
+`/tree` opens with Pi’s `no-tools` filter, hiding tool results and settings
+entries while keeping user messages and assistant replies. Press `Ctrl+D`
+inside the tree to see tool rows again. Run `/reload` to apply the setting.
+
 ## Compact tool output
 
 Collapsed tool calls show the command or tool name and the last two nonblank
