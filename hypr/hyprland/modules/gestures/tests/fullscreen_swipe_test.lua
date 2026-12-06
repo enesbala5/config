@@ -1,21 +1,41 @@
 -- Run from repository root: lua hypr/hyprland/modules/gestures/tests/fullscreen_swipe_test.lua
-local gestures, dispatched, toggles, active
+local gestures, dispatched, toggles, active, events
 
 hl = {
 	get_active_window = function() return active end,
 	gesture = function(spec) gestures[#gestures + 1] = spec end,
+	on = function(event, callback) events[event] = callback end,
 	dispatch = function(command)
 		dispatched[#dispatched + 1] = command
 		toggles[#toggles + 1] = hl.explicit_fullscreen_toggle
 		-- A true fullscreen toggle switches maximized (1) to fullscreen (2).
 		if command == "fullscreen" then
 			active.fullscreen = active.fullscreen == 2 and 0 or 2
+			if active.pinned then
+				active.pinned, active.pin_fullscreened = false, true
+			end
+			if active.floating then
+				active.at.x, active.at.y = 0, 0
+			end
+			events["window.fullscreen"](active)
 		elseif command == "restore" then
 			active.fullscreen = 0
+			if active.pin_fullscreened then
+				active.pinned, active.pin_fullscreened = true, false
+			end
+			if active.floating then
+				active.at.x, active.at.y = 500, 300 -- compositor recenters floats
+			end
+			events["window.fullscreen"](active)
 		end
 	end,
 	dsp = {
 		window = {
+			move = function(opts)
+				assert(opts.window == active and opts.window.fullscreen == 0)
+				opts.window.at = { x = opts.x, y = opts.y }
+				return "move"
+			end,
 			fullscreen = function() return "fullscreen" end,
 			fullscreen_state = function(opts)
 				assert(opts.internal == 0 and opts.client == 0 and opts.action == "set")
@@ -25,12 +45,14 @@ hl = {
 	},
 }
 
+local nextID = 0
 local function window(fullscreen)
-	return { fullscreen = fullscreen or 0 }
+	nextID = nextID + 1
+	return { fullscreen = fullscreen or 0, stable_id = nextID }
 end
 
 local function reset(win)
-	gestures, dispatched, toggles, active = {}, {}, {}, win
+	gestures, dispatched, toggles, active, events = {}, {}, {}, win, {}
 	hl.explicit_fullscreen_toggle = nil
 	dofile("hypr/hyprland/modules/gestures/fullscreen_swipe.lua")
 	assert(#gestures == 2)
@@ -101,5 +123,51 @@ up, down = reset(nil)
 swipe(up, -50)
 swipe(down, 50)
 expect()
+
+local function monitorWithSpecial()
+	return {
+		id = 1,
+		active_special_workspace = { special = true },
+		set_special_workspace = function(self, opts)
+			assert(next(opts) == nil and active.fullscreen == 2)
+			self.active_special_workspace = nil
+		end,
+	}
+end
+
+-- Restore a pinned float to its own position, not to a different float's position.
+local pinned, other = window(), window()
+pinned.monitor, pinned.workspace = monitorWithSpecial(), { special = false }
+pinned.floating, pinned.pinned, pinned.at = true, true, { x = -120, y = 75 }
+other.monitor, other.workspace = pinned.monitor, { special = false }
+other.floating, other.at = true, { x = 250, y = 100 }
+up, down = reset(pinned)
+swipe(up, -50)
+assert(pinned.fullscreen == 2 and not pinned.pinned and pinned.pin_fullscreened)
+assert(pinned.monitor.active_special_workspace == nil, "regular fullscreen must hide the overlay")
+active = other
+swipe(up, -50)
+active = pinned
+swipe(down, 50)
+assert(pinned.pinned and pinned.at.x == -120 and pinned.at.y == 75)
+expect("fullscreen", "fullscreen", "restore", "move")
+
+-- Leaving fullscreen by another route invalidates the previous swipe snapshot.
+up, down = reset(pinned)
+swipe(up, -50)
+hl.dispatch("restore")
+hl.dispatch("fullscreen")
+swipe(down, 50)
+expect("fullscreen", "restore", "fullscreen", "restore")
+
+-- Fullscreen inside a special workspace must keep that workspace visible.
+local specialWindow = window()
+specialWindow.monitor = monitorWithSpecial()
+specialWindow.workspace = specialWindow.monitor.active_special_workspace
+up, down = reset(specialWindow)
+swipe(up, -50)
+assert(specialWindow.fullscreen == 2)
+assert(specialWindow.monitor.active_special_workspace == specialWindow.workspace)
+expect("fullscreen")
 
 print("fullscreen_swipe: all tests passed")
