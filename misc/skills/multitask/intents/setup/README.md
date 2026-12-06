@@ -25,9 +25,25 @@ or implement), and one of these inputs:
   `git check-ref-format --branch`.
 
 Read the repository's applicable `AGENTS.md` / `AGENT.md` and worktree/run docs.
-Inspect `git status --short`, `git remote -v`, and `git worktree list` from the
-main checkout. Confirm a PR URL belongs to this repository before fetching it.
-Leave the main checkout's branch, index, and files unchanged.
+From the main checkout, run `git status --short --branch --untracked-files=all`,
+`git remote -v`, and `git worktree list`. Confirm a PR URL belongs to this
+repository before fetching it. Leave the main checkout's branch, index, and
+files unchanged.
+
+Before creating or reusing a worktree, flag any staged, unstaged, or untracked
+changes in the main checkout. Tell the user the resolved starting ref and
+commit, and that the worktree won't automatically include those changes. Don't
+print file contents or secrets. The separate ignored `.env*` copy in step 3
+still applies.
+
+When there are uncommitted changes, pause before setup or task work if the task
+is based on the main checkout or depends on those changes. Ask whether to
+wait for the user to commit or proceed from the committed base without those
+changes. After the user commits, recheck status and re-resolve the base before
+proceeding; flag any remaining changes and confirm they can be left out.
+For an explicitly selected PR or other branch that doesn't depend on those
+changes, warn and continue. Never automatically stash, commit, copy uncommitted
+source changes, or reset either checkout.
 
 A PR defaults to its **exact head**, not a merge with `dev`. Merge a base only
 when requested or explicitly required by repository instructions. If the user
