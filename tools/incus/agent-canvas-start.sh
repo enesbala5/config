@@ -27,4 +27,5 @@ export PATH="/usr/local/bin:/root/.local/bin:/usr/bin:$PATH"
 
 CANVAS_PORT="${CANVAS_PORT:-3000}"
 
-exec agent-canvas --frontend-only --port "$CANVAS_PORT"
+# Canvas defaults to loopback; the host Caddy needs to reach the guest NIC.
+exec agent-canvas --frontend-only --host 0.0.0.0 --port "$CANVAS_PORT"

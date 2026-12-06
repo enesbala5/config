@@ -9,6 +9,16 @@
 let
   cfg = config.homeServer.incusAiAgent;
 
+  # Canvas and the Python backend have separate release tracks.
+  openHandsVersion = "1.66.0";
+  canvasVersion = "1.48.0";
+  openHandsPackages = lib.concatMapStringsSep " " (name: "${name}==${openHandsVersion}") [
+    "openhands-sdk"
+    "openhands-tools"
+    "openhands-workspace"
+    "openhands-agent-server"
+  ];
+
   telegramScriptContent = builtins.readFile "${data.configDirectory}/tools/telegram/notify.sh";
   ohStartScriptContent = builtins.readFile "${data.configDirectory}/tools/incus/oh-start.sh";
   canvasStartScriptContent = builtins.readFile "${data.configDirectory}/tools/incus/agent-canvas-start.sh";
@@ -138,12 +148,12 @@ let
     "  - ln -sfn /root/.local/bin/uvx /usr/local/bin/uvx || true"
     "  - 'grep -q /usr/local/bin /etc/environment || echo PATH=\"/usr/local/bin:/root/.local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin\" >> /etc/environment'"
     "  - \"uv venv /opt/oh-agent-server --python 3.12\""
-    "  - \"/root/.local/bin/uv pip install --python /opt/oh-agent-server/bin/python -U openhands-sdk openhands-tools openhands-workspace openhands-agent-server\""
+    "  - \"/root/.local/bin/uv pip install --python /opt/oh-agent-server/bin/python ${openHandsPackages}\""
     "  - systemctl daemon-reload"
     "  - systemctl enable --now openhands-agent-server.service"
     "  - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -"
     "  - apt-get install -y nodejs"
-    "  - npm install -g @openhands/agent-canvas@latest"
+    "  - npm install -g @openhands/agent-canvas@${canvasVersion}"
     "  - npm cache clean --force || true"
     "  - systemctl enable --now openhands-agent-canvas.service"
   ];
