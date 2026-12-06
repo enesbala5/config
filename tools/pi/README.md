@@ -20,7 +20,9 @@ tools/pi/agent/
 │   ├── herdr-pi-title.ts           # symlinked; pi title -> Herdr pane title
 │   ├── rewind.ts                   # symlinked
 │   └── modes/                      # symlinked, recursive
-└── ui/minimal.ts                   # imported by ctrl-p-slash.ts
+└── ui/                             # imported by ctrl-p-slash.ts
+    ├── minimal.ts
+    └── composer-preview.ts
 ```
 
 Home-manager (`nix/nixos/hosts/framework-13/home/default.nix`) symlinks
@@ -116,6 +118,27 @@ filename becomes the slash command; try `/prompt-demo git worktrees`.
 For private templates shared with OpenCode, see the
 [encrypted prompt library](../prompts/README.md).
 
+### Composer previews
+
+The three-line preview above the composer shows the nearest collapsed paste
+block on the cursor's line. If there's none, it shows the body of an exact
+leading template or skill command (e.g. `/prompt-demo` or `/skill:browser`).
+Ordinary short pastes stay inline; templates show their literal placeholders.
+
+**Ctrl+Alt+E** opens the scrollable preview and hides the compact preview
+until you press **Esc** to close it. Use arrows or Page Up/Down to scroll.
+**Ctrl+Alt+O** opens a disposable copy using Pi's
+`externalEditor`, `$VISUAL`, or `$EDITOR`. Use a waiting editor command
+(e.g. `code --wait`) for GUI editors. Pi removes the copy after the editor
+exits and doesn't import edits; your editor may keep its own backups or
+history. Neither shortcut changes or submits the draft.
+
+After updating the extension, run `/reload`. Try both shortcuts with an exact
+command and a long paste. The renderer and controls live in
+`agent/ui/composer-preview.ts`; sources supply a title and text. The paste
+source reads Pi's live marker map without writing to it, so rerun the slash
+editor regression suite after upgrading Pi.
+
 ## New-machine setup
 
 The config files arrive with Home Manager. The layout uses local extensions and
@@ -167,6 +190,7 @@ and how to point another harness at the same endpoint:
 | `Shift+Tab` | Cycle normal → plan → ask mode (`modes/`) |
 | `Ctrl+Alt+P` | Jump to/from plan mode (`modes/`) |
 | `Ctrl+Backspace` | Delete a word instead of deleting the session (`keybindings.json`) |
+| `Ctrl+Z` | Undo a composer edit instead of suspending Pi (`Ctrl+-` also works) |
 | `Ctrl+Alt+Up` | Jump to the transcript start (`keybindings.json`; Herdr also scrolls its own viewport to the top) |
 | `Ctrl+Alt+Down` | Jump to the transcript end and follow new output (`keybindings.json`; Herdr also scrolls its own viewport to the bottom; `Ctrl+End` is unbound) |
 

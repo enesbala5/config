@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -662,6 +662,7 @@ test("MCP input expansion identifies namespaces without executing tools or dropp
 	const handlers = {};
 	extension({
 		on: (name, handler) => { handlers[name] = handler; },
+		registerShortcut() {},
 		getAllTools: () => [{ namespace: { name: "mcp__Polar", aliases: ["Polar"] }, exposure: "codemode" }],
 	});
 	const images = [{ type: "image", data: "test", mimeType: "image/png" }];
@@ -673,7 +674,7 @@ test("MCP input expansion identifies namespaces without executing tools or dropp
 
 test("extension loads only in TUI and reinitializes its lifetime on reload", async () => {
 	const handlers = {};
-	extension({ on: (name, handler) => { handlers[name] = handler; }, getCommands: () => resources });
+	extension({ on: (name, handler) => { handlers[name] = handler; }, getCommands: () => resources, registerShortcut() {} });
 	let factory;
 	const ctx = { mode: "rpc", cwd: tmpdir(), sessionManager: { getBranch: () => [] }, ui: {
 		setEditorComponent(value) { factory = value; },
@@ -691,4 +692,236 @@ test("extension loads only in TUI and reinitializes its lifetime on reload", asy
 	assert.equal(old.slashOptions.isActive(), false);
 	const fresh = factory({ requestRender() {} }, theme, new KeybindingsManager());
 	assert.equal(fresh.slashOptions.isActive(), true);
+});
+
+function previewFixture(t) {
+	const dir = mkdtempSync(join(tmpdir(), "pi-preview-test-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const path = join(dir, "review.md");
+	const body = ["Read $1 and 世界", "\x1b[31msecond\x1b[0m", "third", ...Array.from({ length: 25 }, (_, i) => `detail ${i + 1}`)].join("\n");
+	const source = `---\ndescription: Review changes\n---\n${body}`;
+	writeFileSync(path, source);
+	const registry = [
+		{ name: "review", source: "prompt", sourceInfo: { path } },
+		{ name: "missing", source: "prompt", sourceInfo: { path: join(dir, "missing.md") } },
+		{ name: "skill:testing", source: "skill", sourceInfo: { path } },
+		{ name: "shadowed", source: "extension" },
+		{ name: "shadowed", source: "prompt", sourceInfo: { path } },
+	];
+	const handlers = {}, shortcuts = {};
+	const f = { dir, path, source, body, submitted: [], changes: [], warnings: [], terminalEvents: [] };
+	const colors = { fg: (_color, text) => text };
+	const kb = new KeybindingsManager();
+	setKeybindings(kb);
+	const tui = { terminal: { rows: 20, columns: 100 }, requestRender() {},
+		stop() { f.terminalEvents.push("stop"); }, start() { f.terminalEvents.push("start"); } };
+	const ctx = { mode: "tui", cwd: dir, sessionManager: { getBranch: () => [] }, ui: {
+		setFooter() {},
+		setEditorComponent(factory) {
+			f.editor = factory(tui, theme, kb);
+			f.editor.onSubmit = (text) => f.submitted.push(text);
+			f.editor.onChange = (text) => f.changes.push(text);
+			f.editor.setText("");
+		},
+		setWidget(key, factory, opts) {
+			assert.equal(key, "composer-preview");
+			if (factory) assert.equal(opts.placement, "aboveEditor");
+			f.widget = factory?.(tui, colors);
+		},
+		custom(factory, opts) {
+			assert.equal(opts.overlay, true);
+			return new Promise((resolve) => {
+				f.overlay = factory(tui, colors, kb, () => { f.overlay = undefined; resolve(); });
+			});
+		},
+		notify(message) { f.warnings.push(message); },
+	} };
+	extension({
+		on: (name, handler) => { handlers[name] = handler; },
+		registerShortcut: (key, options) => { shortcuts[key] = options.handler; },
+		getCommands: () => registry,
+		getSettings: () => ({ externalEditor: f.editorCommand }),
+	});
+	handlers.session_start({}, ctx);
+	t.after(() => handlers.session_shutdown());
+	return Object.assign(f, {
+		reload() { handlers.session_shutdown(); handlers.session_start({}, ctx); },
+		expand: shortcuts["ctrl+alt+e"], open: shortcuts["ctrl+alt+o"],
+	});
+}
+
+test("only exact leading slash templates preview; args stay literal and Enter still submits normally", async (t) => {
+	const f = previewFixture(t);
+	for (const draft of ["/rev", "note /review", "/review/other", "/shadowed"]) {
+		f.editor.setText(draft);
+		await f.expand();
+		assert.equal(f.widget, undefined);
+	}
+	f.editor.setText('/review "my changes"');
+	await waitFor(() => f.widget);
+	assert.deepEqual(f.changes.slice(-1), ['/review "my changes"']);
+	const box = f.widget.render(80).join("\n");
+	assert.match(box, /25 more lines/);
+	assert.match(box, /Read \$1 and 世界/);
+	assert.match(box, /Ctrl\+Alt\+O open in editor/);
+	assert.doesNotMatch(box, /description:|detail 1|\x1b/);
+	for (const width of [5, 12, 20, 80]) {
+		assert.ok(f.widget.render(width).every((line) => visibleWidth(line) === width));
+	}
+	f.editor.handleInput("\r");
+	assert.equal(f.widget, undefined);
+	assert.deepEqual(f.submitted, ['/review "my changes"']);
+});
+
+test("expanded preview scrolls and closes without submitting or moving the draft cursor", async (t) => {
+	const f = previewFixture(t);
+	f.editor.setText("/review some arguments");
+	f.editor.handleInput("\x1b[D");
+	const cursor = f.editor.getCursor();
+	await expectPreview(f, /\/review/);
+	const close = f.expand();
+	await waitFor(() => f.overlay);
+	assert.equal(f.widget, undefined);
+	assert.doesNotMatch(f.overlay.render(60).join("\n"), /detail 25/);
+	f.overlay.handleInput("\x1b[6~");
+	assert.match(f.overlay.render(60).join("\n"), /detail 15/);
+	f.overlay.handleInput("\x1b[F");
+	assert.match(f.overlay.render(60).join("\n"), /detail 25/);
+	assert.ok(f.overlay.render(12).every((line) => visibleWidth(line) === 12));
+	f.overlay.handleInput("\r");
+	f.overlay.handleInput("\x1b");
+	await close;
+	assert.deepEqual(f.submitted, []);
+	assert.equal(f.editor.getText(), "/review some arguments");
+	assert.deepEqual(f.editor.getCursor(), cursor);
+	await expectPreview(f, /\/review/);
+});
+
+test("the compact preview stays hidden when selection changes under the expanded view", async (t) => {
+	const f = previewFixture(t);
+	f.editor.setText("/review");
+	const close = f.expand();
+	await waitFor(() => f.overlay);
+	f.editor.setText("");
+	pasteText(f.editor, "new paste\n".repeat(20));
+	// Let the new paste's preview promise settle while the overlay is still open.
+	await new Promise(setImmediate);
+	assert.equal(f.widget, undefined);
+	f.overlay.handleInput("\x1b");
+	await close;
+	await expectPreview(f, /new paste/);
+});
+
+test("missing, switched and reloaded previews never show stale source", async (t) => {
+	const f = previewFixture(t);
+	f.editor.setText("/review");
+	const pending = f.expand();
+	f.editor.setText("/missing");
+	await pending;
+	await f.expand();
+	assert.match(f.warnings[0], /source unavailable/);
+	assert.equal(f.overlay, undefined);
+	assert.equal(f.widget, undefined);
+	f.editor.setText("/review");
+	const beforeReload = f.expand();
+	f.reload();
+	await beforeReload;
+	assert.equal(f.widget, undefined);
+	assert.equal(f.overlay, undefined);
+	f.editor.setText("/review");
+	await waitFor(() => f.widget);
+});
+
+const pasteText = (editor, text) => editor.handleInput(`\x1b[200~${text}\x1b[201~`);
+
+async function expectPreview(f, pattern) {
+	await waitFor(() => f.widget && pattern.test(f.widget.render(90).join("\n")));
+}
+
+test("a skill previews its source; a paste on the cursor line takes priority", async (t) => {
+	const f = previewFixture(t);
+	f.editor.setText("/skill:testing arguments");
+	await expectPreview(f, /\/skill:testing · skill source/);
+	f.editor.handleInput("\x1b[13;2u");
+	pasteText(f.editor, "paste over skill\n".repeat(25));
+	await expectPreview(f, /paste over skill/);
+	f.editor.handleInput("\x1b[A");
+	await expectPreview(f, /\/skill:testing · skill source/);
+	assert.deepEqual(f.submitted, []);
+});
+
+test("the preview follows paste markers across movement, deletion and undo", async (t) => {
+	const f = previewFixture(t);
+	const first = "FIRST paste\n".repeat(20);
+	const second = "SECOND paste\n".repeat(20);
+	pasteText(f.editor, first);
+	type(f.editor, " + ");
+	pasteText(f.editor, second);
+	await expectPreview(f, /SECOND paste/);
+	const draft = f.editor.getText();
+	const expanded = `${first} + ${second}`;
+	assert.equal(f.editor.getExpandedText(), expanded);
+	f.editor.handleInput("\x01"); // Ctrl+A, start of line
+	await expectPreview(f, /FIRST paste/);
+	const close = f.expand();
+	await waitFor(() => f.overlay);
+	assert.match(f.overlay.render(90).join("\n"), /FIRST paste/);
+	f.overlay.handleInput("\x1b");
+	await close;
+	assert.equal(f.editor.getText(), draft);
+	assert.equal(f.editor.getExpandedText(), expanded);
+	f.editor.handleInput("\x04"); // Ctrl+D, delete first atomic marker
+	await expectPreview(f, /SECOND paste/);
+	assert.equal(f.editor.getExpandedText(), ` + ${second}`);
+	f.editor.handleInput("\x1f"); // Ctrl+- undo
+	await expectPreview(f, /FIRST paste/);
+	assert.equal(f.editor.getExpandedText(), expanded);
+	assert.deepEqual(f.submitted, []);
+});
+
+test("short pastes and literal marker text do not show a preview", (t) => {
+	const f = previewFixture(t);
+	pasteText(f.editor, "short excerpt");
+	assert.equal(f.editor.getText(), "short excerpt");
+	assert.equal(f.widget, undefined);
+	f.editor.setText("[paste #1 +20 lines]");
+	assert.equal(f.widget, undefined);
+});
+
+test("external editor gets a private disposable copy and cannot write changes back through Pi", async (t) => {
+	const f = previewFixture(t);
+	const resultPath = join(f.dir, "editor-result");
+	const script = join(f.dir, "editor.mjs");
+	writeFileSync(script, `import { readFileSync, statSync, writeFileSync } from 'node:fs';
+const [result, path] = process.argv.slice(2);
+writeFileSync(result, JSON.stringify({ path, body: readFileSync(path, 'utf8'), mode: statSync(path).mode & 0o777 }));
+writeFileSync(path, 'edited');`);
+	f.editor.setText("/review arg");
+	f.editorCommand = `${process.execPath} ${script} ${resultPath}`;
+	await f.open();
+	const copy = JSON.parse(readFileSync(resultPath, "utf8"));
+	assert.equal(copy.body, f.body);
+	assert.equal(copy.mode, 0o600);
+	assert.equal(existsSync(copy.path), false);
+	assert.equal(readFileSync(f.path, "utf8"), f.source);
+	assert.equal(f.editor.getText(), "/review arg");
+	assert.deepEqual(f.submitted, []);
+	f.editorCommand = join(f.dir, "no-editor");
+	await f.open();
+	assert.match(f.warnings[0], /ENOENT/);
+	assert.deepEqual(f.terminalEvents, ["stop", "start", "stop", "start"]);
+
+	f.editor.setText("");
+	const snippet = "literal pasted code\n".repeat(20);
+	pasteText(f.editor, snippet);
+	const marker = f.editor.getText();
+	f.editorCommand = `${process.execPath} ${script} ${resultPath}`;
+	await f.open();
+	const pasteCopy = JSON.parse(readFileSync(resultPath, "utf8"));
+	assert.match(pasteCopy.path, /\.txt$/);
+	assert.equal(pasteCopy.body, snippet);
+	assert.equal(existsSync(pasteCopy.path), false);
+	assert.equal(f.editor.getText(), marker);
+	assert.equal(f.editor.getExpandedText(), snippet);
+	assert.deepEqual(f.submitted, []);
 });

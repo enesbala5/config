@@ -1,6 +1,8 @@
-/** Slash completions anywhere: Enter runs commands, Tab only inserts text. */
+/** Slash completions anywhere, plus local previews for composer content. */
+import { readFile } from "node:fs/promises";
 import {
 	CustomEditor,
+	parseFrontmatter,
 	type ExtensionAPI,
 	type KeybindingsManager,
 	type SlashCommandInfo,
@@ -8,7 +10,10 @@ import {
 	type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import { composerRule, mountMinimalChrome } from "../ui/minimal.ts";
-import { fuzzyFilter, type AutocompleteItem, type AutocompleteProvider, type EditorTheme, type TUI } from "@earendil-works/pi-tui";
+import { EXPAND_PREVIEW, OPEN_PREVIEW, mountComposerPreview, type PreviewItem } from "../ui/composer-preview.ts";
+import {
+	fuzzyFilter, type AutocompleteItem, type AutocompleteProvider, type EditorTheme, type TUI, type TuiMouseEvent,
+} from "@earendil-works/pi-tui";
 
 // Pi's getCommands() lists extensions, prompts and skills, but not built-ins.
 // Keep this list in sync with Pi; the regression suite checks the installed list.
@@ -128,6 +133,7 @@ interface SlashEditorOptions {
 	getComposerStatus?(): { provider?: string; model: string; effort: string; theme: Pick<Theme, "fg" | "bold"> };
 	isActive(): boolean;
 	onError(message: string): void;
+	onPreviewChange?(item: PreviewItem | undefined): void;
 }
 
 export class SlashEditor extends CustomEditor {
@@ -177,9 +183,35 @@ export class SlashEditor extends CustomEditor {
 		// Non-empty replacements (e.g. /rewind) and lifecycle clears remain native.
 		if (this.preserveDraft && this.slashOptions.isActive() && text === "") return;
 		super.setText(text);
+		this.syncPreview();
+	}
+
+	insertTextAtCursor(text: string): void {
+		super.insertTextAtCursor(text);
+		this.syncPreview();
+	}
+
+	handleMouse(event: TuiMouseEvent) {
+		const result = super.handleMouse(event);
+		this.syncPreview();
+		return result;
 	}
 
 	handleInput(data: string): void {
+		try {
+			this.handleSlashInput(data);
+		} finally {
+			this.syncPreview();
+		}
+	}
+
+	private syncPreview(): void {
+		if (!this.slashOptions.onPreviewChange || !this.slashOptions.isActive()) return;
+		const item = nearestPastePreview(this) ?? slashSourcePreview(this.getText(), this.slashOptions.getCommands);
+		this.slashOptions.onPreviewChange(item);
+	}
+
+	private handleSlashInput(data: string): void {
 		const kb = this.slashKeys;
 		if (this.pendingCommand && (kb.matches(data, "tui.input.submit") || kb.matches(data, "tui.select.confirm"))) {
 			return; // No overlapping dispatches or accidental prompt submission.
@@ -235,8 +267,54 @@ export class SlashEditor extends CustomEditor {
 	}
 }
 
+function nearestPastePreview(editor: SlashEditor): PreviewItem | undefined {
+	// Pi has no public per-block accessor. Read its live marker map; never mutate
+	// it or reconstruct the draft. If the internals change, leave pastes alone.
+	const pastes = (editor as unknown as { pastes?: ReadonlyMap<number, string> }).pastes;
+	if (!(pastes instanceof Map) || pastes.size === 0) return;
+	const { line, col } = editor.getCursor();
+	const text = editor.getLines()[line] ?? "";
+	let closest: PreviewItem | undefined;
+	let distance = Infinity;
+	for (const match of text.matchAll(/\[paste #(\d+)(?: (?:\+\d+ lines|\d+ chars))?\]/g)) {
+		const id = Number(match[1]);
+		const content = pastes.get(id);
+		if (typeof content !== "string") continue;
+		const start = match.index;
+		const gap = Math.max(start - col, col - start - match[0].length, 0);
+		if (gap >= distance) continue;
+		distance = gap;
+		closest = { key: `paste:${id}`, title: `Paste #${id}`, content };
+	}
+	return closest;
+}
+
+function slashSourcePreview(text: string, getCommands: () => SlashCommandInfo[]): PreviewItem | undefined {
+	const name = /^\/([^\s]+)/.exec(text.trimStart())?.[1];
+	if (!name || BUILTIN_COMMANDS.has(name)) return;
+	const command = getCommands().find((cmd) => cmd.name === name);
+	if (command?.source !== "prompt" && command?.source !== "skill") return;
+	const path = command.sourceInfo?.path;
+	if (!path) return;
+	return {
+		key: `command:${name}:${path}`,
+		title: `/${name} · ${command.source === "skill" ? "skill" : "template"} source`,
+		extension: "md",
+		content: async () => parseFrontmatter(await readFile(path, "utf8")).body,
+	};
+}
+
 export default function slashCompletion(pi: ExtensionAPI): void {
 	let active: object | undefined;
+	let preview: ReturnType<typeof mountComposerPreview> | undefined;
+	pi.registerShortcut(EXPAND_PREVIEW, {
+		description: "Expand the composer preview",
+		handler: () => preview?.action(false),
+	});
+	pi.registerShortcut(OPEN_PREVIEW, {
+		description: "Open a disposable composer preview copy in the editor",
+		handler: () => preview?.action(true),
+	});
 	const getMcpMentions = () => mcpMentions(pi.getAllTools());
 	pi.on("input", (event) => {
 		const text = expandMcpMentions(event.text, getMcpMentions());
@@ -245,6 +323,8 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 	let chrome: ReturnType<typeof mountMinimalChrome> | undefined;
 	pi.on("session_shutdown", () => {
 		active = undefined;
+		preview?.dispose();
+		preview = undefined;
 		chrome?.dispose();
 		chrome = undefined;
 	});
@@ -255,17 +335,23 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 		if (ctx.mode !== "tui") return;
 		const token = active = {};
 		chrome = mountMinimalChrome(ctx);
-		ctx.ui.setEditorComponent((tui, theme, kb) => new SlashEditor(tui, theme, kb, {
-			getCommands: () => pi.getCommands(),
-			getMcpMentions,
-			getComposerStatus: () => ({
-				provider: ctx.model?.provider,
-				model: ctx.model?.id ?? "no model",
-				effort: ctx.model?.reasoning ? pi.getThinkingLevel() : "off",
-				theme: ctx.ui.theme,
-			}),
-			isActive: () => active === token,
-			onError: (message) => ctx.ui.notify(message, "error"),
-		}));
+		const isActive = () => active === token;
+		ctx.ui.setEditorComponent((tui, theme, kb) => {
+			preview?.dispose();
+			const controller = preview = mountComposerPreview(ctx.ui, tui, () => pi.getSettings().externalEditor);
+			return new SlashEditor(tui, theme, kb, {
+				getCommands: () => pi.getCommands(),
+				getMcpMentions,
+				getComposerStatus: () => ({
+					provider: ctx.model?.provider,
+					model: ctx.model?.id ?? "no model",
+					effort: ctx.model?.reasoning ? pi.getThinkingLevel() : "off",
+					theme: ctx.ui.theme,
+				}),
+				isActive,
+				onError: (message) => ctx.ui.notify(message, "error"),
+				onPreviewChange: controller.select,
+			});
+		});
 	});
 }
