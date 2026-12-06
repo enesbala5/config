@@ -1,5 +1,5 @@
 [models]
-default = "grok-4.7[fast=false]"
+default = "default"
 default_reasoning_effort = "medium"
 
 [ui]
