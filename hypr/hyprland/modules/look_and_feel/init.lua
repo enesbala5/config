@@ -83,9 +83,11 @@ hl.config({
 		},
 	},
 
-	-- Super+N / swipe / etc. hide magic so the target workspace is visible.
 	binds = {
+		-- Super+N / swipe / etc. hide magic so the target workspace is visible.
 		hide_special_on_workspace_change = true,
+		-- Let Hyprland suspend pinning in fullscreen and restore it on exit.
+		allow_pin_fullscreen = true,
 	},
 })
 
