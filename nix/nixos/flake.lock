@@ -73,15 +73,15 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796568307,
-        "narHash": "sha256-HX7ILpj9Vet3QTeOET9iu/9Vk6N6t772lMfcD/zu2f0=",
-        "owner": "Atlas-BES",
+        "lastModified": 1796543052,
+        "narHash": "sha256-xCsC9RdTagRq+sF1U/eEjS283WBYgu1VUW0HsPejJzk=",
+        "owner": "Yucklys",
         "repo": "ardia-flake",
-        "rev": "86a021b63d144c37a9bfda9fb062b0cf680a1ebb",
+        "rev": "4a562393161bcd1d4d5ced907f122495bbb307fa",
         "type": "github"
       },
       "original": {
-        "owner": "Atlas-BES",
+        "owner": "Yucklys",
         "repo": "ardia-flake",
         "type": "github"
       }

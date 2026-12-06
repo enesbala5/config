@@ -91,8 +91,8 @@
     };
 
     ardia = {
-      url = "github:Atlas-BES/ardia-flake";
-      # Prebuilt Chromium + patchelf against upstream's nixpkgs; keep its pin.
+      url = "github:Yucklys/ardia-flake";
+      # Prebuilt Chromium via autoPatchelfHook; keep its nixpkgs pin.
     };
 
     hyprshutdown = {
