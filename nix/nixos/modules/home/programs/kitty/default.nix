@@ -65,7 +65,7 @@
       # ---
       # Fonts
       # Override Stylix's monospace face for Kitty only.
-      font_family = "postscript_name=FiraCode-Light";
+      font_family = "postscript_name=FiraCode-Regular";
       bold_font = "postscript_name=FiraCode-Medium";
       italic_font = "Operator Mono Book Italic";
       bold_italic_font = "Operator Mono Medium Italic";

@@ -47,7 +47,9 @@ each other:
 Pi cannot load `.mdc` (Cursor frontmatter). Cursor does not load
 `misc/agents/AGENTS.md`. OpenHands does not need a third edit:
 `tools/incus/agent-vm-manage.sh push-rules` copies `misc/rules/**/*.mdc` into
-the agent VM.
+the agent VM. That copy is additive. Hermes does not receive these rules.
+Guest skill and MCP sync, including removal, is documented in
+[`tools/incus/README.md`](../incus/README.md).
 
 Change or add an always-on rule in both files in the same edit. Current pairs:
 
@@ -187,6 +189,12 @@ Unsolicited MCP connection notices are hidden; `/mcp` and connected tools still
 work. Restart Pi to load the settings; the test command below also checks the
 composer widths and notice filter. The fixed header uses Pi 1.7's fullscreen
 layout; other renderers get a normal document header.
+
+## Session Tree
+
+`/tree` opens with Pi’s `no-tools` filter, hiding tool results and settings
+entries while keeping user messages and assistant replies. Press `Ctrl+D`
+inside the tree to see tool rows again. Run `/reload` to apply the setting.
 
 ## Compact tool output
 

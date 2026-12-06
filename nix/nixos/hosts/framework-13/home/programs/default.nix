@@ -18,6 +18,7 @@ let
 in
 {
   modules.home.openscreen.enable = true;
+  modules.home.openDesign.enable = true;
   modules.home.wlctl.enable = true;
   modules.home.penpotDesktop.enable = true;
   modules.home.zed.delta.enable = true;

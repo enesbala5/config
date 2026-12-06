@@ -30,6 +30,7 @@
     ./quiet-md
     ./zed/delta
     ./openscreen
+    ./open-design
     ./wlctl
     ./chatgpt
     ./claude-desktop

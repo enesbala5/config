@@ -38,6 +38,9 @@ same-named Cursor source at push time.
 to `<name>.md`. The guest's OpenHands agent server runs as root with `HOME=/root`
 (see `nix/nixos/hosts/home-server/modules/incus-ai-agent/default.nix`), so
 `~/.agents/skills/` is the user scope that applies to every conversation on that VM.
+The copy is additive: deleting a rule here does not remove the guest file.
+Hermes does not receive this rules tree. Skill and MCP removal sync is
+documented in `tools/incus/README.md`.
 
 Run it after changing a rule:
 

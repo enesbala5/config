@@ -82,7 +82,8 @@ login. `home-server` starts CDP proxy `0.0.0.0:9222` (browser backend
 Harness clients (`pi`, Cursor, Zed, OpenCode) register the same stdio command,
 `/etc/profiles/per-user/e/bin/manage-browser mcp stdio`, from
 `misc/mcp/mcp.json`. Guests get the HTTP daemon URL instead, written by
-`tools/incus/configure-browser-mcp.sh`.
+`tools/incus/configure-browser-mcp.sh`. Catalog sync into the guests does not
+replace that entry: `playwright` and `helium-browser` stay owned by that script.
 
 Karakeep should drop its Chrome sidecar and set:
 
