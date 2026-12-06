@@ -90,6 +90,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    ardia = {
+      url = "github:Atlas-BES/ardia-flake";
+      # Prebuilt Chromium + patchelf against upstream's nixpkgs; keep its pin.
+    };
+
     hyprshutdown = {
       url = "github:hyprwm/hyprshutdown?rev=f70097e670adddb5a02fb0994804532d6b483b72";
     };

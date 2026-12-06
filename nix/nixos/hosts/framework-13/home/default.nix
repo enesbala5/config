@@ -39,6 +39,7 @@
     # DaVinci Resolve now lives on home-server (the GPU host).
     modules.home.davinciResolve.enable = false;
     modules.home.quietMd.enable = true;
+    modules.home.ardia.enable = true;
     modules.home.chatgpt.enable = true;
     modules.home.claudeDesktop = {
       enable = true;

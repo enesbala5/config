@@ -28,6 +28,7 @@
     ./penpot-desktop
     ./davinci-resolve
     ./quiet-md
+    ./ardia
     ./zed/delta
     ./openscreen
     ./open-design
