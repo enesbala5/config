@@ -109,6 +109,11 @@
 			"url": "https://design.penpot.app/mcp/stream?userToken=${PENPOT_USER_TOKEN}",
 			"description": "Penpot: design files, frames, components and tokens."
 		},
+		"shadcn": {
+			"command": "npx",
+			"args": ["shadcn@latest", "mcp"],
+			"description": "shadcn/ui MCP server for component registries."
+		},
 		"playwright": {
 			"command": "/etc/profiles/per-user/e/bin/manage-browser",
 			"args": ["mcp", "stdio"],

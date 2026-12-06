@@ -137,6 +137,15 @@
 			"env": {},
 			"enabled": true
 		},
+		"shadcn": {
+			"command": "npx",
+			"args": [
+				"shadcn@latest",
+				"mcp"
+			],
+			"env": {},
+			"enabled": true
+		},
 		"playwright": {
 			"command": "/etc/profiles/per-user/e/bin/manage-browser",
 			"args": [
