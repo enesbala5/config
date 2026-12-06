@@ -127,17 +127,16 @@ Ordinary short pastes stay inline; templates show their literal placeholders.
 
 **Ctrl+Alt+E** opens the scrollable preview and hides the compact preview
 until you press **Esc** to close it. Use arrows or Page Up/Down to scroll.
-**Ctrl+Alt+O** opens a disposable copy using Pi's
-`externalEditor`, `$VISUAL`, or `$EDITOR`. Use a waiting editor command
-(e.g. `code --wait`) for GUI editors. Pi removes the copy after the editor
-exits and doesn't import edits; your editor may keep its own backups or
-history. Neither shortcut changes or submits the draft.
+**Ctrl+Alt+O** expands the snippet into the composer for editing. It replaces
+only the selected paste marker or slash command token, leaving the rest of the
+draft (including command arguments) in place. Expansion is undoable; neither
+shortcut submits the draft.
 
 After updating the extension, run `/reload`. Try both shortcuts with an exact
 command and a long paste. The renderer and controls live in
-`agent/ui/composer-preview.ts`; sources supply a title and text. The paste
-source reads Pi's live marker map without writing to it, so rerun the slash
-editor regression suite after upgrading Pi.
+`agent/ui/composer-preview.ts`. Inline expansion uses Pi's editor internals
+to preserve other paste blocks and undo, so rerun the slash editor regression
+suite after upgrading Pi.
 
 ## New-machine setup
 

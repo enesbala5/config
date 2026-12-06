@@ -1,13 +1,9 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { ExtensionUIContext, Theme } from "@earendil-works/pi-coding-agent";
-import { matchesKey, replaceControlCharacters, stripTerminalSequences, truncateToWidth, wrapTextWithAnsi, type TUI } from "@earendil-works/pi-tui";
+import { matchesKey, replaceControlCharacters, stripTerminalSequences, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 const PREVIEW_WIDGET = "composer-preview";
-export const EXPAND_PREVIEW = "ctrl+alt+e";
-export const OPEN_PREVIEW = "ctrl+alt+o";
+export const SHOW_PREVIEW = "ctrl+alt+e";
+export const EXPAND_PREVIEW = "ctrl+alt+o";
 
 function previewBox(theme: Theme, width: number, title: string, lines: string[], hint: string): string[] {
 	if (width < 5) return [];
@@ -54,41 +50,17 @@ function showOverlay(ui: ExtensionUIContext, title: string, lines: string[]): Pr
 	}, { overlay: true, overlayOptions: { width: "90%" } });
 }
 
-async function openCopy(tui: TUI, command: string, body: string, extension: "md" | "txt", isCurrent: () => boolean): Promise<void> {
-	const directory = await mkdtemp(join(tmpdir(), "pi-composer-preview-"));
-	try {
-		const path = join(directory, `preview.${extension}`);
-		await writeFile(path, body, { mode: 0o600 });
-		if (!isCurrent()) return;
-		const [editor, ...args] = command.trim().split(/\s+/);
-		tui.stop();
-		try {
-			await new Promise<void>((resolve, reject) => {
-				const child = spawn(editor, [...args, path], { stdio: "inherit" });
-				child.once("error", reject);
-				child.once("close", (code, signal) => code === 0 ? resolve() : reject(new Error(`Editor exited (${code ?? signal})`)));
-			});
-		} finally {
-			tui.start();
-			tui.requestRender(true);
-		}
-	} finally {
-		await rm(directory, { recursive: true, force: true });
-	}
-}
-
-/** Sources supply text only; the controller never reads or edits the draft. */
 export interface PreviewItem {
 	key: string;
 	title: string;
-	extension?: "md" | "txt";
 	content: string | (() => Promise<string>);
 }
 
-const linesOf = (body: string) => stripTerminalSequences(body).replace(/\r\n?/g, "\n").replace(/\n$/, "")
-	.split("\n").map((line) => replaceControlCharacters(line.replace(/\t/g, "    ")));
+export const previewText = (body: string) => stripTerminalSequences(body).replace(/\r\n?/g, "\n")
+	.split("\n").map((line) => replaceControlCharacters(line.replace(/\t/g, "    "))).join("\n");
+const linesOf = (body: string) => previewText(body).replace(/\n$/, "").split("\n");
 
-export function mountComposerPreview(ui: ExtensionUIContext, tui: TUI, getExternalEditor: () => string | undefined) {
+export function mountComposerPreview(ui: ExtensionUIContext, expand: (key: string, body: string) => void) {
 	let selected: { item: PreviewItem; body: Promise<string | undefined> } | undefined;
 	let busy = false;
 	let expanded = false;
@@ -103,7 +75,7 @@ export function mountComposerPreview(ui: ExtensionUIContext, tui: TUI, getExtern
 			const hidden = Math.max(0, lines.length - 3);
 			ui.setWidget(PREVIEW_WIDGET, (_tui, theme) => ({
 				render: (width) => previewBox(theme, width, item.title + (hidden ? ` · ${hidden} more lines` : ""),
-					lines.slice(0, 3), "Ctrl+Alt+E expand  ·  Ctrl+Alt+O open in editor"),
+					lines.slice(0, 3), "Ctrl+Alt+E preview  ·  Ctrl+Alt+O expand"),
 				invalidate() {},
 			}), { placement: "aboveEditor" });
 		});
@@ -121,7 +93,7 @@ export function mountComposerPreview(ui: ExtensionUIContext, tui: TUI, getExtern
 	};
 	return {
 		select,
-		async action(openInEditor: boolean) {
+		async action(action: "preview" | "expand") {
 			if (busy || !selected) return;
 			const current = selected;
 			const isCurrent = () => selected === current;
@@ -130,10 +102,8 @@ export function mountComposerPreview(ui: ExtensionUIContext, tui: TUI, getExtern
 				const body = await current.body;
 				if (!isCurrent()) return;
 				if (body === undefined) throw new Error("Preview source unavailable; try /reload");
-				if (openInEditor) {
-					const command = getExternalEditor()?.trim() || process.env.VISUAL || process.env.EDITOR
-						|| (process.platform === "win32" ? "notepad" : "nano");
-					await openCopy(tui, command, body, current.item.extension ?? "txt", isCurrent);
+				if (action === "expand") {
+					expand(current.item.key, body);
 				} else {
 					expanded = true;
 					try {

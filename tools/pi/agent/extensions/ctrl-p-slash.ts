@@ -10,7 +10,7 @@ import {
 	type ToolInfo,
 } from "@earendil-works/pi-coding-agent";
 import { composerRule, mountMinimalChrome } from "../ui/minimal.ts";
-import { EXPAND_PREVIEW, OPEN_PREVIEW, mountComposerPreview, type PreviewItem } from "../ui/composer-preview.ts";
+import { EXPAND_PREVIEW, SHOW_PREVIEW, mountComposerPreview, previewText, type PreviewItem } from "../ui/composer-preview.ts";
 import {
 	fuzzyFilter, type AutocompleteItem, type AutocompleteProvider, type EditorTheme, type TUI, type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
@@ -136,6 +136,8 @@ interface SlashEditorOptions {
 	onPreviewChange?(item: PreviewItem | undefined): void;
 }
 
+type PreviewTarget = PreviewItem & { line: number; start: number; end: number; pasteId?: number };
+
 export class SlashEditor extends CustomEditor {
 	private confirming = false;
 	private selectedCommand: string | undefined;
@@ -205,10 +207,53 @@ export class SlashEditor extends CustomEditor {
 		}
 	}
 
+	private previewTarget(): PreviewTarget | undefined {
+		return nearestPastePreview(this) ?? slashSourcePreview(this.getLines(), this.slashOptions.getCommands);
+	}
+
 	private syncPreview(): void {
 		if (!this.slashOptions.onPreviewChange || !this.slashOptions.isActive()) return;
-		const item = nearestPastePreview(this) ?? slashSourcePreview(this.getText(), this.slashOptions.getCommands);
-		this.slashOptions.onPreviewChange(item);
+		this.slashOptions.onPreviewChange(this.previewTarget());
+	}
+
+	expandPreview(key: string, body: string): void {
+		if (!this.slashOptions.isActive()) return;
+		const target = this.previewTarget();
+		if (target?.key !== key) return;
+		const { line, start, end, pasteId } = target;
+		// Pi has no range-replacement API. Use its native edit/undo machinery
+		// without setText(), which would clear the other collapsed paste blocks.
+		const editor = this as unknown as {
+			state: { lines: string[]; cursorLine: number };
+			pastes: Map<number, string>;
+			lastAction: null;
+			cancelAutocomplete(): void;
+			exitHistoryBrowsing(): void;
+			pushUndoSnapshot(): void;
+			setCursorCol(col: number): void;
+			insertTextAtCursorInternal(text: string): void;
+		};
+		if (!Array.isArray(editor.state?.lines) || !(editor.pastes instanceof Map) ||
+			[editor.cancelAutocomplete, editor.exitHistoryBrowsing, editor.pushUndoSnapshot,
+				editor.setCursorCol, editor.insertTextAtCursorInternal].some((method) => typeof method !== "function")) {
+			throw new Error("Inline preview expansion is unavailable in this Pi version");
+		}
+		const text = editor.state.lines[line];
+		const replacement = pasteId === undefined ? previewText(body) : body;
+		editor.cancelAutocomplete();
+		editor.exitHistoryBrowsing();
+		editor.pushUndoSnapshot();
+		editor.lastAction = null;
+		editor.state.lines[line] = text.slice(0, start) + text.slice(end);
+		if (pasteId !== undefined && !editor.state.lines.some((row) => row.includes(`[paste #${pasteId} `) || row.includes(`[paste #${pasteId}]`))) {
+			editor.pastes.delete(pasteId);
+		}
+		editor.state.cursorLine = line;
+		editor.setCursorCol(start);
+		if (replacement) editor.insertTextAtCursorInternal(replacement);
+		else this.onChange?.(this.getText());
+		this.syncPreview();
+		this.tui.requestRender();
 	}
 
 	private handleSlashInput(data: string): void {
@@ -267,14 +312,13 @@ export class SlashEditor extends CustomEditor {
 	}
 }
 
-function nearestPastePreview(editor: SlashEditor): PreviewItem | undefined {
-	// Pi has no public per-block accessor. Read its live marker map; never mutate
-	// it or reconstruct the draft. If the internals change, leave pastes alone.
+function nearestPastePreview(editor: SlashEditor): PreviewTarget | undefined {
+	// Pi has no public per-block accessor. If its internals change, leave pastes alone.
 	const pastes = (editor as unknown as { pastes?: ReadonlyMap<number, string> }).pastes;
 	if (!(pastes instanceof Map) || pastes.size === 0) return;
 	const { line, col } = editor.getCursor();
 	const text = editor.getLines()[line] ?? "";
-	let closest: PreviewItem | undefined;
+	let closest: PreviewTarget | undefined;
 	let distance = Infinity;
 	for (const match of text.matchAll(/\[paste #(\d+)(?: (?:\+\d+ lines|\d+ chars))?\]/g)) {
 		const id = Number(match[1]);
@@ -284,14 +328,18 @@ function nearestPastePreview(editor: SlashEditor): PreviewItem | undefined {
 		const gap = Math.max(start - col, col - start - match[0].length, 0);
 		if (gap >= distance) continue;
 		distance = gap;
-		closest = { key: `paste:${id}`, title: `Paste #${id}`, content };
+		closest = { key: `paste:${id}`, title: `Paste #${id}`, content, line, start, end: start + match[0].length, pasteId: id };
 	}
 	return closest;
 }
 
-function slashSourcePreview(text: string, getCommands: () => SlashCommandInfo[]): PreviewItem | undefined {
-	const name = /^\/([^\s]+)/.exec(text.trimStart())?.[1];
-	if (!name || BUILTIN_COMMANDS.has(name)) return;
+function slashSourcePreview(lines: string[], getCommands: () => SlashCommandInfo[]): PreviewTarget | undefined {
+	const line = lines.findIndex((text) => text.trim());
+	if (line < 0) return;
+	const match = /^(\s*)\/(\S+)/.exec(lines[line]);
+	if (!match) return;
+	const [, leading, name] = match;
+	if (BUILTIN_COMMANDS.has(name)) return;
 	const command = getCommands().find((cmd) => cmd.name === name);
 	if (command?.source !== "prompt" && command?.source !== "skill") return;
 	const path = command.sourceInfo?.path;
@@ -299,7 +347,7 @@ function slashSourcePreview(text: string, getCommands: () => SlashCommandInfo[])
 	return {
 		key: `command:${name}:${path}`,
 		title: `/${name} · ${command.source === "skill" ? "skill" : "template"} source`,
-		extension: "md",
+		line, start: leading.length, end: match[0].length,
 		content: async () => parseFrontmatter(await readFile(path, "utf8")).body,
 	};
 }
@@ -307,13 +355,13 @@ function slashSourcePreview(text: string, getCommands: () => SlashCommandInfo[])
 export default function slashCompletion(pi: ExtensionAPI): void {
 	let active: object | undefined;
 	let preview: ReturnType<typeof mountComposerPreview> | undefined;
-	pi.registerShortcut(EXPAND_PREVIEW, {
-		description: "Expand the composer preview",
-		handler: () => preview?.action(false),
+	pi.registerShortcut(SHOW_PREVIEW, {
+		description: "Show the scrollable composer preview",
+		handler: () => preview?.action("preview"),
 	});
-	pi.registerShortcut(OPEN_PREVIEW, {
-		description: "Open a disposable composer preview copy in the editor",
-		handler: () => preview?.action(true),
+	pi.registerShortcut(EXPAND_PREVIEW, {
+		description: "Expand the preview into the composer",
+		handler: () => preview?.action("expand"),
 	});
 	const getMcpMentions = () => mcpMentions(pi.getAllTools());
 	pi.on("input", (event) => {
@@ -338,8 +386,8 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 		const isActive = () => active === token;
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			preview?.dispose();
-			const controller = preview = mountComposerPreview(ctx.ui, tui, () => pi.getSettings().externalEditor);
-			return new SlashEditor(tui, theme, kb, {
+			const controller = preview = mountComposerPreview(ctx.ui, (key, body) => editor.expandPreview(key, body));
+			const editor = new SlashEditor(tui, theme, kb, {
 				getCommands: () => pi.getCommands(),
 				getMcpMentions,
 				getComposerStatus: () => ({
@@ -352,6 +400,7 @@ export default function slashCompletion(pi: ExtensionAPI): void {
 				onError: (message) => ctx.ui.notify(message, "error"),
 				onPreviewChange: controller.select,
 			});
+			return editor;
 		});
 	});
 }

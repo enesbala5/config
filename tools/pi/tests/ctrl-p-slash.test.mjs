@@ -709,12 +709,11 @@ function previewFixture(t) {
 		{ name: "shadowed", source: "prompt", sourceInfo: { path } },
 	];
 	const handlers = {}, shortcuts = {};
-	const f = { dir, path, source, body, submitted: [], changes: [], warnings: [], terminalEvents: [] };
+	const f = { path, source, body, submitted: [], changes: [], warnings: [] };
 	const colors = { fg: (_color, text) => text };
 	const kb = new KeybindingsManager();
 	setKeybindings(kb);
-	const tui = { terminal: { rows: 20, columns: 100 }, requestRender() {},
-		stop() { f.terminalEvents.push("stop"); }, start() { f.terminalEvents.push("start"); } };
+	const tui = { terminal: { rows: 20, columns: 100 }, requestRender() {} };
 	const ctx = { mode: "tui", cwd: dir, sessionManager: { getBranch: () => [] }, ui: {
 		setFooter() {},
 		setEditorComponent(factory) {
@@ -740,13 +739,12 @@ function previewFixture(t) {
 		on: (name, handler) => { handlers[name] = handler; },
 		registerShortcut: (key, options) => { shortcuts[key] = options.handler; },
 		getCommands: () => registry,
-		getSettings: () => ({ externalEditor: f.editorCommand }),
 	});
 	handlers.session_start({}, ctx);
 	t.after(() => handlers.session_shutdown());
 	return Object.assign(f, {
 		reload() { handlers.session_shutdown(); handlers.session_start({}, ctx); },
-		expand: shortcuts["ctrl+alt+e"], open: shortcuts["ctrl+alt+o"],
+		preview: shortcuts["ctrl+alt+e"], expand: shortcuts["ctrl+alt+o"],
 	});
 }
 
@@ -763,7 +761,7 @@ test("only exact leading slash templates preview; args stay literal and Enter st
 	const box = f.widget.render(80).join("\n");
 	assert.match(box, /25 more lines/);
 	assert.match(box, /Read \$1 and 世界/);
-	assert.match(box, /Ctrl\+Alt\+O open in editor/);
+	assert.match(box, /Ctrl\+Alt\+O expand/);
 	assert.doesNotMatch(box, /description:|detail 1|\x1b/);
 	for (const width of [5, 12, 20, 80]) {
 		assert.ok(f.widget.render(width).every((line) => visibleWidth(line) === width));
@@ -779,7 +777,7 @@ test("expanded preview scrolls and closes without submitting or moving the draft
 	f.editor.handleInput("\x1b[D");
 	const cursor = f.editor.getCursor();
 	await expectPreview(f, /\/review/);
-	const close = f.expand();
+	const close = f.preview();
 	await waitFor(() => f.overlay);
 	assert.equal(f.widget, undefined);
 	assert.doesNotMatch(f.overlay.render(60).join("\n"), /detail 25/);
@@ -800,7 +798,7 @@ test("expanded preview scrolls and closes without submitting or moving the draft
 test("the compact preview stays hidden when selection changes under the expanded view", async (t) => {
 	const f = previewFixture(t);
 	f.editor.setText("/review");
-	const close = f.expand();
+	const close = f.preview();
 	await waitFor(() => f.overlay);
 	f.editor.setText("");
 	pasteText(f.editor, "new paste\n".repeat(20));
@@ -818,6 +816,7 @@ test("missing, switched and reloaded previews never show stale source", async (t
 	const pending = f.expand();
 	f.editor.setText("/missing");
 	await pending;
+	assert.equal(f.editor.getText(), "/missing");
 	await f.expand();
 	assert.match(f.warnings[0], /source unavailable/);
 	assert.equal(f.overlay, undefined);
@@ -826,6 +825,7 @@ test("missing, switched and reloaded previews never show stale source", async (t
 	const beforeReload = f.expand();
 	f.reload();
 	await beforeReload;
+	assert.equal(f.editor.getText(), "");
 	assert.equal(f.widget, undefined);
 	assert.equal(f.overlay, undefined);
 	f.editor.setText("/review");
@@ -863,7 +863,7 @@ test("the preview follows paste markers across movement, deletion and undo", asy
 	assert.equal(f.editor.getExpandedText(), expanded);
 	f.editor.handleInput("\x01"); // Ctrl+A, start of line
 	await expectPreview(f, /FIRST paste/);
-	const close = f.expand();
+	const close = f.preview();
 	await waitFor(() => f.overlay);
 	assert.match(f.overlay.render(90).join("\n"), /FIRST paste/);
 	f.overlay.handleInput("\x1b");
@@ -888,40 +888,45 @@ test("short pastes and literal marker text do not show a preview", (t) => {
 	assert.equal(f.widget, undefined);
 });
 
-test("external editor gets a private disposable copy and cannot write changes back through Pi", async (t) => {
+test("expand replaces the template or skill token with editable source and preserves the rest of the draft", async (t) => {
 	const f = previewFixture(t);
-	const resultPath = join(f.dir, "editor-result");
-	const script = join(f.dir, "editor.mjs");
-	writeFileSync(script, `import { readFileSync, statSync, writeFileSync } from 'node:fs';
-const [result, path] = process.argv.slice(2);
-writeFileSync(result, JSON.stringify({ path, body: readFileSync(path, 'utf8'), mode: statSync(path).mode & 0o777 }));
-writeFileSync(path, 'edited');`);
-	f.editor.setText("/review arg");
-	f.editorCommand = `${process.execPath} ${script} ${resultPath}`;
-	await f.open();
-	const copy = JSON.parse(readFileSync(resultPath, "utf8"));
-	assert.equal(copy.body, f.body);
-	assert.equal(copy.mode, 0o600);
-	assert.equal(existsSync(copy.path), false);
+	for (const command of ["/review", "/skill:testing"]) {
+		const draft = `\n  ${command} arg\nmore draft`;
+		f.editor.setText(draft);
+		const cursor = f.editor.getCursor();
+		await f.expand();
+		const expanded = `\n  ${f.body.replace(/\x1b\[[\d;]+m/g, "")} arg\nmore draft`;
+		assert.equal(f.editor.getText(), expanded);
+		assert.equal(f.changes.at(-1), expanded);
+		assert.equal(f.widget, undefined);
+		assert.equal(f.overlay, undefined);
+		f.editor.handleInput("\x1f"); // Ctrl+- undo
+		assert.equal(f.editor.getText(), draft);
+		assert.deepEqual(f.editor.getCursor(), cursor);
+	}
 	assert.equal(readFileSync(f.path, "utf8"), f.source);
-	assert.equal(f.editor.getText(), "/review arg");
 	assert.deepEqual(f.submitted, []);
-	f.editorCommand = join(f.dir, "no-editor");
-	await f.open();
-	assert.match(f.warnings[0], /ENOENT/);
-	assert.deepEqual(f.terminalEvents, ["stop", "start", "stop", "start"]);
+});
 
-	f.editor.setText("");
-	const snippet = "literal pasted code\n".repeat(20);
-	pasteText(f.editor, snippet);
-	const marker = f.editor.getText();
-	f.editorCommand = `${process.execPath} ${script} ${resultPath}`;
-	await f.open();
-	const pasteCopy = JSON.parse(readFileSync(resultPath, "utf8"));
-	assert.match(pasteCopy.path, /\.txt$/);
-	assert.equal(pasteCopy.body, snippet);
-	assert.equal(existsSync(pasteCopy.path), false);
-	assert.equal(f.editor.getText(), marker);
-	assert.equal(f.editor.getExpandedText(), snippet);
+test("expand replaces only the selected paste marker and one undo restores it", async (t) => {
+	const f = previewFixture(t);
+	const first = "first snippet\n".repeat(20);
+	const second = "second snippet\n".repeat(20);
+	f.editor.setText("prefix ");
+	pasteText(f.editor, first);
+	type(f.editor, " + ");
+	pasteText(f.editor, second);
+	const draft = f.editor.getText();
+	f.editor.handleInput("\x01"); // Ctrl+A selects the nearest preview (first paste)
+	const cursor = f.editor.getCursor();
+	await f.expand();
+	assert.equal(f.editor.getText(), draft.replace(/\[paste #1 [^\]]+\]/, () => first));
+	assert.equal(f.editor.getExpandedText(), `prefix ${first} + ${second}`);
+	assert.deepEqual(f.editor.getCursor(), { line: 20, col: 0 });
+	await expectPreview(f, /second snippet/);
+	f.editor.handleInput("\x1f");
+	assert.equal(f.editor.getText(), draft);
+	assert.deepEqual(f.editor.getCursor(), cursor);
+	await expectPreview(f, /first snippet/);
 	assert.deepEqual(f.submitted, []);
 });
