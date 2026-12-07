@@ -1,0 +1,12 @@
+# Lessons that materially informed a change to this module.
+# Append a new entry for each consumption event; do not replace earlier entries.
+version: 1
+entries:
+  - lesson: misc/guides/video/audience-and-brief/brief-one-viewer-problem.md
+    consumed_on: 2026-12-07
+  - lesson: misc/guides/video/storytelling/show-the-concern-before-the-product.md
+    consumed_on: 2026-12-07
+  - lesson: misc/guides/video/visual-direction/make-motion-show-the-feature.md
+    consumed_on: 2026-12-07
+  - lesson: misc/guides/video/production-craft/check-the-opening-on-its-own.md
+    consumed_on: 2026-12-07
