@@ -201,6 +201,10 @@
 		"treg": {
 			"url": "https://treg.to/mcp/",
 			"enabled": true
+		},
+		"darkugc": {
+			"url": "https://darkugc.com/mcp",
+			"enabled": true
 		}
 	},
 	"inlay_hints": {

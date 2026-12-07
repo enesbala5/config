@@ -154,6 +154,10 @@
 			"url": "https://treg.to/mcp/",
 			"oauth": {},
 			"description": "Treg tool catalog and team tools MCP server."
+		},
+		"darkugc": {
+			"url": "https://darkugc.com/mcp",
+			"description": "DarkUGC MCP server."
 		}
 	}
 }
