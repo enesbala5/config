@@ -18,6 +18,8 @@ let
       exit 0
     fi
 
+    # Status is the send: 0 after Markdown HTTP 200, otherwise the plain-text retry.
+    # comm-lost uses that status so a failed send leaves no flag. Other callers use || true.
     notify() {
       local text="$1"
       local code
@@ -26,12 +28,13 @@ let
         --data-urlencode "chat_id=''${TELEGRAM_CHAT_ID}" \
         --data-urlencode "text=''${text}" \
         --data-urlencode "parse_mode=Markdown" || true)
-      if [ "$code" != "200" ]; then
-        ${pkgs.curl}/bin/curl -s -o /dev/null -m 10 -X POST \
-          "https://api.telegram.org/bot''${TELEGRAM_BOT_TOKEN}/sendMessage" \
-          --data-urlencode "chat_id=''${TELEGRAM_CHAT_ID}" \
-          --data-urlencode "text=''${text}" || true
+      if [ "$code" = "200" ]; then
+        return 0
       fi
+      ${pkgs.curl}/bin/curl -s -o /dev/null -m 10 -X POST \
+        "https://api.telegram.org/bot''${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=''${TELEGRAM_CHAT_ID}" \
+        --data-urlencode "text=''${text}"
     }
 
     ups_field() {
@@ -46,17 +49,17 @@ let
         notify "⚡ *Home Server on UPS power*
     🖥️ Host: ${hostname}
     🔋 Battery: $(ups_field battery.voltage) V
-    🔌 Load: $(ups_field ups.load)%"
+    🔌 Load: $(ups_field ups.load)%" || true
         ;;
       online-notify)
         notify "✅ *Mains power restored on ${hostname}*
-    🖥️ UPS back on line power."
+    🖥️ UPS back on line power." || true
         ;;
       shutdown-notify)
         notify "🛑 *Home Server shutting down (UPS)*
     🖥️ Host: ${hostname}
     🔋 Battery: $(ups_field battery.voltage) V
-    ⏱️ Soft shutdown starting — Restore-on-AC will reboot when power returns."
+    ⏱️ Soft shutdown starting — Restore-on-AC will reboot when power returns." || true
         ;;
       fsd-onbatt)
         ${pkgs.nut}/bin/upsmon -c fsd || true
@@ -72,9 +75,8 @@ let
           exit 0
         fi
         notify "⚠️ *UPS link lost on ${hostname}*
-    🖥️ NUT cannot read the Makelsan (USB or data stale).
-    🔋 On-battery alerts will not fire until the link is back."
-        touch "$alerted"
+    🖥️ NUT cannot read the Makelsan (USB, data stale, or upsd down).
+    🔋 On-battery alerts will not fire until the link is back." && touch "$alerted"
         ;;
       comm-ok)
         exec 9>/run/nut/ups-comm-alert.lock
@@ -84,7 +86,7 @@ let
         fi
         rm -f "$alerted"
         notify "✅ *UPS link restored on ${hostname}*
-    🖥️ NUT is reading the Makelsan again."
+    🖥️ NUT is reading the Makelsan again." || true
         ;;
       *)
         echo "nut-telegram-notify: unknown event ''${1:-}" >&2
@@ -233,6 +235,18 @@ in
   # Telegram credentials for NUT notify (power events and UPS link loss).
   systemd.services.upsmon.serviceConfig.EnvironmentFile =
     config.age.secrets.notify-server-boot-service-env.path;
+
+  # A restart while the link is down never runs comm-ok, so the flag would
+  # silence the next outage. nixpkgs already sets upsmon ExecStartPre.
+  systemd.services.ups-comm-alert-clear = {
+    description = "Clear UPS link-loss flag before upsmon starts";
+    before = [ "upsmon.service" ];
+    requiredBy = [ "upsmon.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.coreutils}/bin/rm -f /run/nut/ups-comm-alerted";
+    };
+  };
 
   # upsdrv is oneshot and otherwise fails once if the 0001:0000 HID device
   # enumerates after the unit has already run (cable/socket swap, slow USB).
