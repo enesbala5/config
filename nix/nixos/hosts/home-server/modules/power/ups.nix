@@ -38,6 +38,9 @@ let
       ${pkgs.nut}/bin/upsc makelsan "$1" 2>/dev/null || echo "?"
     }
 
+    # One lost Telegram until COMMOK. /run/nut is group-writable by nutmon.
+    alerted=/run/nut/ups-comm-alerted
+
     case "''${1:-}" in
       onbatt-notify)
         notify "⚡ *Home Server on UPS power*
@@ -57,6 +60,31 @@ let
         ;;
       fsd-onbatt)
         ${pkgs.nut}/bin/upsmon -c fsd || true
+        ;;
+      comm-lost)
+        exec 9>/run/nut/ups-comm-alert.lock
+        ${pkgs.util-linux}/bin/flock 9
+        if [ -f "$alerted" ]; then
+          exit 0
+        fi
+        # upsc exits non-zero on "Data stale", a missing driver, and upsd errors.
+        if ${pkgs.nut}/bin/upsc makelsan ups.status >/dev/null 2>&1; then
+          exit 0
+        fi
+        notify "⚠️ *UPS link lost on ${hostname}*
+    🖥️ NUT cannot read the Makelsan (USB or data stale).
+    🔋 On-battery alerts will not fire until the link is back."
+        touch "$alerted"
+        ;;
+      comm-ok)
+        exec 9>/run/nut/ups-comm-alert.lock
+        ${pkgs.util-linux}/bin/flock 9
+        if [ ! -f "$alerted" ]; then
+          exit 0
+        fi
+        rm -f "$alerted"
+        notify "✅ *UPS link restored on ${hostname}*
+    🖥️ NUT is reading the Makelsan again."
         ;;
       *)
         echo "nut-telegram-notify: unknown event ''${1:-}" >&2
@@ -106,6 +134,13 @@ let
     AT ONLINE * CANCEL-TIMER fsd-onbatt
     AT SHUTDOWN * EXECUTE shutdown-notify
     AT FSD * EXECUTE shutdown-notify
+    # USB blips shorter than 30s stay quiet. NOCOMM repeats every
+    # NOCOMMWARNTIME (default 300s); comm-lost sends one Telegram until COMMOK.
+    # NOCOMM also covers a link that is already dead when upsmon starts.
+    AT COMMBAD * START-TIMER comm-lost 30
+    AT COMMOK * CANCEL-TIMER comm-lost
+    AT COMMOK * EXECUTE comm-ok
+    AT NOCOMM * EXECUTE comm-lost
   '';
 in
 {
@@ -179,11 +214,23 @@ in
           "FSD"
           "SYSLOG+EXEC"
         ]
+        [
+          "COMMBAD"
+          "SYSLOG+EXEC"
+        ]
+        [
+          "COMMOK"
+          "SYSLOG+EXEC"
+        ]
+        [
+          "NOCOMM"
+          "SYSLOG+EXEC"
+        ]
       ];
     };
   };
 
-  # Telegram credentials for NUT notify (ONBATT / ONLINE / SHUTDOWN).
+  # Telegram credentials for NUT notify (power events and UPS link loss).
   systemd.services.upsmon.serviceConfig.EnvironmentFile =
     config.age.secrets.notify-server-boot-service-env.path;
 
