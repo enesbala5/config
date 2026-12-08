@@ -1,17 +1,17 @@
 # Plan: Verify, no changes (~2 min).
 
-- Status: draft
-- Created: 2026-12-08T12:28:04.860Z
+- Status: complete
+- Created: 2026-12-08T23:11:46.863Z
 - Project: `/home/e/config`
 
 ## Steps
 
-- [ ] 1. Verify, no changes (~2 min).
-- [ ] 2. Pin PQ KEX client-side
-- [ ] 3. Enforce off-NIST host/user key algorithms
-- [ ] 4. Same pin server-side
-- [ ] 5. Explicitly skip
-- [ ] 6. After rebuild (~3 min).
+- [x] 1. Verify, no changes (~2 min).
+- [x] 2. Pin PQ KEX client-side
+- [x] 3. Enforce off-NIST host/user key algorithms
+- [x] 4. Same pin server-side
+- [x] 5. Explicitly skip
+- [x] 6. After rebuild (~3 min).
 
 ## Plan
 

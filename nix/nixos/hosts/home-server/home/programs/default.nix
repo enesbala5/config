@@ -39,6 +39,11 @@
       enableDefaultConfig = false;
 
       settings."*" = {
+        # Post-quantum first, Curve25519 fallback. No NIST ECDH, no finite-field DH.
+        KexAlgorithms = "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org";
+        # Off the NIST curves: ML-DSA hybrid + Ed25519 + RSA-SHA2 only.
+        HostKeyAlgorithms = "ssh-mldsa44-ed25519,ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com";
+        PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519,ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com";
         ForwardAgent = false;
         AddKeysToAgent = "yes";
         Compression = false;
