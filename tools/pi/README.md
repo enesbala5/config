@@ -184,6 +184,7 @@ and how to point another harness at the same endpoint:
 | Key | Action |
 | --- | --- |
 | `Ctrl+/` | Open the model selector (`keybindings.json`) |
+| `Ctrl+R` | Open the session resume picker from the composer; rename the selected session inside the picker |
 | `Ctrl+O` | Toggle all tool calls between short previews and full output |
 | `Ctrl+Shift+/` | Cycle thinking level (`keybindings.json`) |
 | `Shift+Tab` | Cycle normal → plan → ask mode (`modes/`) |
@@ -195,7 +196,8 @@ and how to point another harness at the same endpoint:
 
 `Ctrl+P` is unbound in the main editor. Kitty encodes `Ctrl+/` and
 `Ctrl+Shift+/` separately so Pi can distinguish them from legacy `Ctrl+-`.
-Apply changes to `kitty.nix` with Home Manager and reload Kitty's configuration.
+Run `/reload` in Pi after changing `keybindings.json`. Apply changes to
+`kitty.nix` with Home Manager and reload Kitty's configuration.
 
 ## Minimal fullscreen layout
 

@@ -7,6 +7,7 @@
   "app.suspend": [],
   "app.session.deleteNoninvasive": [],
   "app.session.tree": "ctrl+shift+r",
+  "app.session.resume": "ctrl+r",
   "app.model.select": "ctrl+/",
   "app.thinking.cycle": "ctrl+shift+/",
   "app.model.cycleForward": "ctrl+alt+/",
