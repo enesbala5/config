@@ -25,7 +25,7 @@ function fixture(t, extra = {}) {
     HYPRLAND_INSTANCE_SIGNATURE: 'test-session',
     ...envExtra,
   };
-  for (const name of ['DISPLAY', 'XDG_CURRENT_DESKTOP', 'XDG_SESSION_TYPE']) delete env[name];
+  for (const name of ['DISPLAY', 'XDG_CURRENT_DESKTOP', 'XDG_SESSION_TYPE', 'DBUS_SESSION_BUS_ADDRESS']) delete env[name];
   writeFileSync(join(root, 'systemctl'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
@@ -38,6 +38,7 @@ if (command === 'import-environment') {
     if (!process.env[name]) { console.error('unset variable: ' + name); process.exit(1); }
   }
   fs.writeFileSync(root + '/session-type', process.env.XDG_SESSION_TYPE || '');
+  fs.writeFileSync(root + '/wayland-session', JSON.stringify([process.env.HYPRLAND_INSTANCE_SIGNATURE, process.env.WAYLAND_DISPLAY]));
 }
 const unit = args[2];
 const statePath = (name) => root + '/state-' + name;
@@ -65,6 +66,9 @@ if [[ -f "$state" && "$(cat "$state")" == active ]]; then exit 0; fi
 exit 1
 `, { mode: 0o755 });
   writeFileSync(join(root, 'calls'), '');
+  writeFileSync(join(root, 'hyprctl'), `#!${process.execPath}
+console.log(process.env.TEST_HYPR_INSTANCES ?? '[{"instance":"test-session","wl_socket":"wayland-1"}]');
+`, { mode: 0o755 });
   // Stand-in for npx: records argv and stays silent, so the stdio verb's stdout
   // stays empty (that is the JSON-RPC channel).
   writeFileSync(
@@ -130,6 +134,24 @@ test('headed on imports the Hyprland session before starting CDP', (t) => {
   assert.deepEqual(f.calls()[0], ['--user', 'import-environment', 'WAYLAND_DISPLAY', 'HYPRLAND_INSTANCE_SIGNATURE', 'XDG_SESSION_TYPE']);
   assert.equal(readFileSync(join(f.root, 'session-type'), 'utf8'), 'wayland');
   assert.deepEqual(verbs(f.calls())[1], ['--user', 'start', 'browser-cdp.service']);
+});
+
+test('headed on recovers a stale session ID and socket from the sole live Hyprland instance', (t) => {
+  const f = fixture(t, { conf: 'NEEDS_SESSION=1\nCDP_PORT=9333\n' });
+  assert.match(success(f.run(['on'], {
+    TEST_HYPR_INSTANCES: '[{"instance":"live-session","wl_socket":"wayland-2"}]',
+  })), /Automation browser is ON/);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.root, 'wayland-session'), 'utf8')), ['live-session', 'wayland-2']);
+});
+
+test('headed on refuses to choose between multiple live sessions when the caller ID is stale', (t) => {
+  const f = fixture(t, { conf: 'NEEDS_SESSION=1\nCDP_PORT=9333\n' });
+  const result = f.run(['on'], {
+    TEST_HYPR_INSTANCES: '[{"instance":"one","wl_socket":"wayland-2"},{"instance":"two","wl_socket":"wayland-3"}]',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot identify a live Hyprland session/);
+  assert.deepEqual(f.calls(), []);
 });
 
 test('headed on fails before systemd when the session is missing', (t) => {
@@ -218,6 +240,16 @@ test('mcp stdio starts CDP, then attaches Playwright MCP without touching stdout
   assert.equal(args[args.indexOf('--cdp-endpoint') + 1], 'http://127.0.0.1:9333');
   assert.equal(args[args.indexOf('--output-dir') + 1], '/tmp/recordings');
   assert.equal(args[args.indexOf('--viewport-size') + 1], '800x600');
+});
+
+test('mcp stdio --attach-only does not start CDP or import a desktop session', (t) => {
+  const f = fixture(t, { conf: 'NEEDS_SESSION=1\nCDP_PORT=9333\n' });
+  assert.equal(success(f.run(['mcp', 'stdio', '--attach-only', '--image-responses', 'omit'])), '');
+  assert.deepEqual(f.calls(), []);
+  const args = f.npxCalls();
+  assert.equal(args[args.indexOf('--cdp-endpoint') + 1], 'http://127.0.0.1:9333');
+  assert.ok(!args.includes('--attach-only'));
+  assert.deepEqual(args.slice(-2), ['--image-responses', 'omit']);
 });
 
 test('mcp stdio passes extra arguments through and needs no MCP unit', (t) => {

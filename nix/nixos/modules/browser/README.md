@@ -7,7 +7,7 @@ without changing units or `manage-browser`.
 
 Everything browser-related goes through one CLI (`manage-browser`), one agent
 skill (`misc/skills/browser`), and one attach point per client: harnesses run
-`manage-browser mcp stdio`, guests dial the MCP daemon. Nothing in this setup
+`manage-browser mcp stdio --attach-only`, guests dial the MCP daemon. Nothing in this setup
 launches a second browser or window.
 
 | Unit | Role |
@@ -58,7 +58,7 @@ manage-browser mcp stdio
 | `url` | Start CDP if needed, then print only the CDP URL on stdout (progress goes to stderr), for scripts. |
 | `mcp on` | Start CDP if needed, wait until `/json/version` answers, then start MCP. |
 | `mcp off` | Stop MCP. CDP stays up for Karakeep and other CDP clients. |
-| `mcp stdio` | Start CDP, then attach Playwright MCP over stdio. This is the MCP command harnesses spawn; stdout is the JSON-RPC channel and extra arguments go to `@playwright/mcp`. It reads the package, caps, output dir, and viewport from `manage.conf`, so it can never drift from the daemon. |
+| `mcp stdio [--attach-only]` | Serve Playwright MCP over stdio. Without the flag, start CDP first; with it, leave CDP startup to the caller. Stdout is the JSON-RPC channel, and remaining arguments go to `@playwright/mcp`. Defaults come from `manage.conf`. |
 | `restart` | Restart CDP. If MCP was active, start it again after CDP answers. |
 
 `mcp stdio` needs no systemd unit: a host with `mcp.enable = false` can still
@@ -69,8 +69,9 @@ Headed hosts (`cdp.headless = false`) import the Hyprland session in
 `manage-browser on`, the same way Sunshine does. Run that command from a
 terminal inside the session. The unit forces `--ozone-platform=wayland` and does
 not pass `DISPLAY` (Helium's auto ozone hint otherwise picks X11 and crashes).
-Headless hosts skip the session import. The headed window is parked on
-`cdp.workspace` (default 11).
+Headless hosts skip the session import. The headed launcher registers a Hyprland rule before opening the window. It
+opens directly on `cdp.workspace` (default 11) without taking focus or switching
+workspaces. The rule matches the automation-only app ID `helium-automation`.
 
 ## Hosts
 
@@ -80,8 +81,11 @@ login. `home-server` starts CDP proxy `0.0.0.0:9222` (browser backend
 `http://10.0.100.1:8931/mcp`.
 
 Harness clients (`pi`, Cursor, Zed, OpenCode) register the same stdio command,
-`/etc/profiles/per-user/e/bin/manage-browser mcp stdio`, from
-`misc/mcp/mcp.json`. Guests get the HTTP daemon URL instead, written by
+`/etc/profiles/per-user/e/bin/manage-browser mcp stdio --attach-only`, from
+`misc/mcp/mcp.json`. Pi connects to enabled MCP servers at session startup even
+with deferred tools. Attach-only keeps that connection from opening Helium;
+run `manage-browser on` before the first browser tool call on `framework-13`.
+Guests get the HTTP daemon URL instead, written by
 `tools/incus/configure-browser-mcp.sh`. Catalog sync into the guests does not
 replace that entry: `playwright` and `helium-browser` stay owned by that script.
 

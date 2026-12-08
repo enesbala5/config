@@ -18,8 +18,8 @@ usage() {
     '  mcp on   Start MCP, starting CDP first if it is down.' \
     '  mcp off  Stop MCP only. CDP stays up.' \
     '  mcp stdio  Start CDP, then attach Playwright MCP over stdio. Stdout is' \
-    '           the JSON-RPC channel; progress goes to stderr. Extra arguments' \
-    '           are passed to @playwright/mcp.' \
+    '           the JSON-RPC channel; progress goes to stderr. Use --attach-only' \
+    '           to leave CDP startup to manage-browser on. Other arguments go to @playwright/mcp.' \
     'The desk browser is not part of this command.'
 }
 
@@ -92,6 +92,19 @@ import_session() {
       'Run manage-browser on from a terminal inside the Hyprland session.' >&2
     return 1
   fi
+  # A long-lived terminal manager can pass down the previous login's session ID.
+  # Prefer the caller's live session; only recover automatically if unambiguous.
+  local session
+  if ! session="$(hyprctl -j instances | jq -er --arg id "$HYPRLAND_INSTANCE_SIGNATURE" '
+    (map(select(.instance == $id))[0] // if length == 1 then .[0] else empty end)
+    | select((.instance // "") != "" and (.wl_socket // "") != "")
+    | [.instance, .wl_socket] | @tsv
+  ')"; then
+    printf 'Error: cannot identify a live Hyprland session. Run manage-browser on from a fresh desktop terminal.\n' >&2
+    return 1
+  fi
+  IFS=$'\t' read -r HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY <<< "$session"
+  export HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY
   export XDG_SESSION_TYPE=wayland
   environment+=(XDG_SESSION_TYPE)
   for variable in XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS; do
@@ -235,7 +248,11 @@ mcp_stdio() {
     printf 'Error: npx not found on PATH; Playwright MCP needs Node.js.\n' >&2
     return 1
   fi
-  browser_on >&2
+  if [[ "${1:-}" == --attach-only ]]; then
+    shift
+  else
+    browser_on >&2
+  fi
   exec npx -y "$MCP_PACKAGE" "${args[@]}" "$@"
 }
 

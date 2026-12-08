@@ -150,7 +150,8 @@
 			"command": "/etc/profiles/per-user/e/bin/manage-browser",
 			"args": [
 				"mcp",
-				"stdio"
+				"stdio",
+				"--attach-only"
 			],
 			"env": {},
 			"enabled": true

@@ -32,36 +32,6 @@ let
     set -euo pipefail
     install -d -m 0755 ${lib.escapeShellArg cfg.cdp.profileDir}
 
-    descendant() {
-      local pid="$1" target="$2" guard=0
-      while [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 1 && "$guard" -lt 20 ]]; do
-        [[ "$pid" == "$target" ]] && return 0
-        pid="$(${pkgs.procps}/bin/ps -o ppid= -p "$pid" | tr -d ' ')"
-        guard=$((guard + 1))
-      done
-      return 1
-    }
-
-    park() {
-      local pid="$1" deadline client_pid addr
-      deadline=$((SECONDS + 15))
-      while (( SECONDS < deadline )); do
-        while IFS=$'\t' read -r client_pid addr; do
-          [[ -n "$addr" && "$addr" != null ]] || continue
-          if [[ "$client_pid" == "$pid" ]] || descendant "$client_pid" "$pid"; then
-            # Hyprland 0.56+ expects Lua dispatchers (legacy movetoworkspacesilent fails).
-            ${lib.getExe' pkgs.hyprland "hyprctl"} dispatch \
-              "hl.dsp.window.move({ workspace = ${toString cfg.cdp.workspace}, silent = true, window = 'address:$addr' })"
-            return 0
-          fi
-        done < <(${lib.getExe' pkgs.hyprland "hyprctl"} clients -j \
-          | ${lib.getExe pkgs.jq} -r '.[] | [.pid, .address] | @tsv')
-        sleep 0.25
-      done
-      echo "warning: automation browser window was not parked on workspace ${toString cfg.cdp.workspace}" >&2
-      return 1
-    }
-
     browser=${lib.escapeShellArg (lib.getExe cfg.package)}
     # Chromium ignores --remote-debugging-address and always uses loopback.
     args=(
@@ -85,11 +55,18 @@ let
 
     # Helium's wrapper defaults to --ozone-platform-hint=auto. With DISPLAY set
     # that picks X11 and dies without a working X server in the user unit.
-    # Force Wayland; do not pass DISPLAY into this service.
-    "$browser" --ozone-platform=wayland "''${args[@]}" &
-    pid=$!
-    park "$pid" || true
-    wait "$pid"
+    # Register placement before the window maps. Moving it silently afterward
+    # still lets it grab focus on the current workspace first. The app ID
+    # matches only the automation browser, not the user's Helium profile.
+    app_id=helium-automation
+    ${lib.getExe' pkgs.hyprland "hyprctl"} eval "hl.window_rule({
+      name = 'browser-cdp-placement',
+      match = { initial_class = '^$app_id\$' },
+      workspace = '${toString cfg.cdp.workspace} silent',
+      no_initial_focus = true,
+      focus_on_activate = false,
+    })"
+    exec "$browser" --ozone-platform=wayland --class="$app_id" "''${args[@]}"
   '';
 
   # Chromium rejects DevTools HTTP when Host is a hostname (e.g.

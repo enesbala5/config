@@ -116,9 +116,9 @@
 		},
 		"playwright": {
 			"command": "/etc/profiles/per-user/e/bin/manage-browser",
-			"args": ["mcp", "stdio"],
+			"args": ["mcp", "stdio", "--attach-only"],
 			"exposure": "deferred",
-			"description": "Browser automation over the shared automation browser (attaches to the window on workspace 11; never launches one)."
+			"description": "Shared Playwright browser (attach-only). If you haven't read the `browser` skill yet, read it before use."
 		},
 		"DbFlux": {
 			"command": "/etc/profiles/per-user/e/bin/dbflux",

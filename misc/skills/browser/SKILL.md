@@ -22,7 +22,7 @@ back the same one.
 | `manage-browser status` / `logs` | Unit state / journal |
 | `manage-browser url` | Start if needed, then print **only** the CDP URL (safe inside `$(...)`; progress goes to stderr) |
 | `manage-browser mcp on` / `off` / `status` / `restart` / `logs` | Shared MCP daemon, attached over CDP |
-| `manage-browser mcp stdio` | Start CDP, then attach Playwright MCP **over stdio**. This is the harness MCP command; stdout is the JSON-RPC channel, progress goes to stderr, extra arguments go to `@playwright/mcp` |
+| `manage-browser mcp stdio [--attach-only]` | Serve Playwright MCP over stdio. Harnesses pass `--attach-only` so connecting does not start CDP; without the flag the command starts CDP. Other arguments go to `@playwright/mcp`. |
 
 `manage-browser on` is idempotent. `mcp off` leaves CDP up for other CDP clients.
 
@@ -30,7 +30,7 @@ back the same one.
 
 | Host | Browser | Client endpoint |
 |---|---|---|
-| `framework-13` | Headed, on demand, window parked on **workspace 11** | CDP `http://127.0.0.1:9333`; MCP via `manage-browser mcp stdio`, or the daemon at `http://127.0.0.1:8931/mcp` after `manage-browser mcp on` |
+| `framework-13` | Headed, on demand, window parked on **workspace 11** | CDP `http://127.0.0.1:9333`; MCP via `manage-browser mcp stdio --attach-only`, or the daemon at `http://127.0.0.1:8931/mcp` after `manage-browser mcp on` |
 | `home-server` | Headless, starts at boot | CDP `host.docker.internal:9222` from containers; MCP `http://10.0.100.1:8931/mcp` |
 | Incus guests | None locally | MCP `http://10.0.100.1:8931/mcp` only — see [`references/http-client.md`](references/http-client.md) |
 
@@ -40,12 +40,12 @@ workspace 11; go there, or find it with `hypruse desktop`. Use `127.0.0.1`, not
 
 ## MCP
 
-If a Playwright MCP server is connected, use its tools (`browser_navigate`,
-`browser_snapshot`, `browser_click`, …). It is registered as
-`manage-browser mcp stdio`, which starts the automation browser and attaches.
-Never register a second Playwright server that launches its own browser. After
-editing `misc/mcp/mcp.json`, run `node scripts/utilities/mcp-sync.mjs` and
-restart the client.
+On `framework-13`, **run `manage-browser on` before the first Playwright tool call**
+for a browser task. Pi connects to MCP at startup, but the attach-only server
+leaves the browser off until this command. In Pi, use `tool_search` to load
+Playwright tools such as `browser_navigate` and `browser_snapshot`. `/skill:browser`
+loads these instructions; submit it with the task, e.g. `/skill:browser test my login page`.
+If MCP tools are unavailable, use the CDP script below. Never launch a second browser.
 
 ## Desktop browser
 
@@ -117,7 +117,7 @@ cannot be enabled on an existing CDP context.
 
 - CDP down → `manage-browser on`; confirm with `manage-browser status` and
   `ss -tlnp | grep 9333`.
-- MCP tools missing → the client spawns `manage-browser mcp stdio`; it needs
+- MCP tools missing → the client spawns `manage-browser mcp stdio --attach-only`; it needs
   `npx` on PATH (the `manage-browser` wrapper adds `nodejs`). Restart the client
   after editing `misc/mcp/mcp.json`.
 - Window gone → `manage-browser on` starts it and parks it on workspace 11 again.
