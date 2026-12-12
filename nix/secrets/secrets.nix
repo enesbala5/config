@@ -86,6 +86,9 @@ in
   "coverlttr-database-backup-env.age" = rootConfig;
   "audiobookshelf-database-backup-env.age" = rootConfig;
   "karakeep-backup-env.age" = rootConfig;
+  "openseo-backup-env.age" = rootConfig // {
+    hosts = [ "home-server" ];
+  };
   "uptime-kuma-database-backup-env.age" = rootConfig;
   "twenty-crm-backup-env.age" = rootConfig;
   "dbflux-backup-env.age" = rootConfig;

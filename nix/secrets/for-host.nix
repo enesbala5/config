@@ -5,6 +5,7 @@ let
   optional = [
     "zernio-secrets.json.age"
     "karakeep-mcp-env.age"
+    "openseo-backup-env.age"
   ];
 in
 lib.filterAttrs (
