@@ -3,7 +3,7 @@
  * Extracted for testability.
  */
 
-// Destructive commands blocked in plan mode
+// Destructive commands blocked in ask mode
 const DESTRUCTIVE_PATTERNS = [
 	/\brm\b/i,
 	/\brmdir\b/i,
@@ -40,7 +40,7 @@ const DESTRUCTIVE_PATTERNS = [
 	/\b(vim?|nano|emacs|code|subl)\b/i,
 ];
 
-// Safe read-only commands allowed in plan mode
+// Inspection commands allowed in ask mode
 const SAFE_PATTERNS = [
 	/^\s*cat\b/,
 	/^\s*head\b/,

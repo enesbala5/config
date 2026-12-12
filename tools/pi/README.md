@@ -243,9 +243,9 @@ are unchanged. The extension is loaded through `settings.json` from
 - **modes/** — persistent normal/plan/ask mode system (custom prompts, tool
   restrictions, todo tracking); replaces the standalone plan-mode extension. It
   also writes every plan to a markdown file; see [Plan files](#plan-files).
-  Ask and plan both expose Bash for inspection through the same command filter.
-  Built-in edit/write stay disabled in both modes. The Bash filter is heuristic,
-  not a sandbox.
+  Plan mode exposes Bash without a mode-specific command filter, but instructs
+  the agent to investigate rather than implement. Ask mode keeps its heuristic
+  Bash filter. Built-in edit/write stay disabled in both; neither is a sandbox.
 - **herdr-agent-state.ts** — *not* in this repo; written by Herdr into
   `~/.pi/agent/extensions/` at runtime. See `tools/herdr/README.md`.
 

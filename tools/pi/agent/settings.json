@@ -5,10 +5,10 @@
   "enabledModels": [
     "deepseek/deepseek-flash",
     "openai/gpt-6-luna",
-    "openai/gpt-6.2-astra",
+    "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
     "openai-secondary/gpt-6-luna",
-    "openai-secondary/gpt-6.2-astra",
+    "openai-secondary/gpt-6.3-astra",
     "openai-secondary/gpt-6.2-sol",
     "home-server/qwen"
   ],

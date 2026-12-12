@@ -8,7 +8,7 @@
  *
  * Modes:
  * - normal: full tool access (default)
- * - plan:   read-only exploration; produce a numbered plan, then optionally execute it
+ * - plan:   explore with Bash; produce a numbered plan, then optionally execute it
  * - ask:    read-only Q&A; answer questions without modifying anything
  *
  * Shortcuts:
@@ -71,14 +71,14 @@ interface ModeInstructions {
 
 const MODE_INFO: Record<Exclude<ModeName, "normal">, ModeInstructions> = {
 	plan: {
-		summary: "Read-only exploration; produces a numbered plan",
-		instructions: `[MODE: PLAN — READ-ONLY]
-You are in PLAN mode, a read-only exploration mode for safe code analysis.
+		summary: "Explore with Bash and produce a numbered plan",
+		instructions: `[MODE: PLAN]
+You are in PLAN mode. Explore the project and prepare an implementation plan.
 
 Restrictions:
 - Built-in edit and write tools are disabled
-- Bash is restricted to an allowlist of read-only commands
-- Do NOT make changes, even if the user implies they want them; describe them instead
+- Bash is available without a mode-specific allowlist for investigation and diagnostics
+- Do not use Bash to implement the plan or modify project files; wait for approval to execute
 
 Approach:
 - Read files IN FULL (no offset/limit) so you have complete context. Partial reads miss critical details.
@@ -479,7 +479,7 @@ export default function modesExtension(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("plan", {
-		description: "Toggle plan mode (read-only exploration)",
+		description: "Toggle plan mode (exploration with Bash)",
 		handler: async (_args, ctx) => togglePlan(ctx),
 	});
 
@@ -567,7 +567,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 		};
 	});
 
-	// Enforce read-only modes at the tool boundary, not just via the active set.
+	// Enforce mode restrictions at the tool boundary, not just via the active set.
 	pi.on("tool_call", async (event) => {
 		if (mode === "normal") return;
 
@@ -578,7 +578,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 			};
 		}
 
-		if (event.toolName === "bash") {
+		if (mode === "ask" && event.toolName === "bash") {
 			const command = String(event.input.command ?? "");
 			if (!isSafeCommand(command)) {
 				return {

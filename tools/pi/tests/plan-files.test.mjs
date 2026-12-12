@@ -134,7 +134,7 @@ test('plan and ask publish badge statuses; normal clears the status', async (t) 
 	assert.equal(statuses.get('modes'), undefined);
 });
 
-test('ask and plan expose Bash with the same inspection filter', async (t) => {
+test('plan exposes unfiltered Bash while ask keeps its inspection filter', async (t) => {
 	const { ctx, commands, handlers, getActiveTools } = await fixture(t);
 	const call = (toolName, input = {}) => handlers.tool_call[0]({ toolName, input }, ctx);
 
@@ -142,7 +142,9 @@ test('ask and plan expose Bash with the same inspection filter', async (t) => {
 		await commands.mode.handler(mode, ctx);
 		assert.ok(getActiveTools().includes('bash'), mode);
 		assert.equal(await call('bash', { command: 'git status --short' }), undefined, mode);
-		assert.equal((await call('bash', { command: 'touch example.txt' }))?.block, true, mode);
+		for (const command of ['cd src && rg TODO', 'touch example.txt']) {
+			assert.equal((await call('bash', { command }))?.block, mode === 'ask' ? true : undefined, mode);
+		}
 		for (const tool of ['edit', 'write']) {
 			assert.ok(!getActiveTools().includes(tool), mode);
 			assert.equal((await call(tool))?.block, true, mode);
