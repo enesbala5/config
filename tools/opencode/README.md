@@ -3,6 +3,8 @@
 Edit the [OpenCode Nix modules](../../nix/nixos/modules/home/programs/opencode/),
 not `~/.config/opencode/cli.json` or `tui.json`.
 
+`package/default.nix` pins the official Linux release separately from nixpkgs.
+
 - `wrapper.nix` defines v2 CLI preferences (`cliPreferences`), including
   keybindings, the theme selection, and display and notification settings.
   It passes them to OpenCode at launch as `OPENCODE_CLI_CONFIG_CONTENT`.

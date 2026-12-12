@@ -3,7 +3,6 @@
   lib,
   osConfig,
   pkgs,
-  unstable,
   ...
 }:
 
@@ -48,7 +47,8 @@ let
     };
   };
 
-  # Use the unstable package for the v2 CLI preferences above.
+  opencode = pkgs.callPackage ./package { };
+
   wrappedOpencode = pkgs.writeShellScriptBin "opencode" ''
     set -eu
     runtime="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -69,14 +69,12 @@ let
       eval "$(${lib.getExe pkgs.jq} -r 'to_entries[] | select((.value|type)=="string" and (.key|test("^[A-Za-z_][A-Za-z0-9_]*$"))) | "export \(.key)=\(.value|@sh)"' "$mcp_secrets")"
     fi
     # opencode namespaces its session DB by release channel: only
-    # latest/beta/prod use opencode.db, every other channel writes
-    # opencode-<channel>.db. The nix package is built as the "stable" channel,
-    # so it opened an empty opencode-stable.db and looked like sessions were
-    # lost, while prior installs had written opencode.db. Force the shared DB
-    # so history survives channel/version switches.
+    # latest/beta/prod use opencode.db; other channels write
+    # opencode-<channel>.db. Always use the shared DB so session history
+    # survives channel/version switches.
     export OPENCODE_DISABLE_CHANNEL_DB=true
 
-    exec ${lib.getExe unstable.opencode} "$@"
+    exec ${lib.getExe opencode} "$@"
   '';
 in
 {
