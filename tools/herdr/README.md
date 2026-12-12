@@ -219,8 +219,8 @@ TUI daemon, so it sees those sessions. The desktop app sees core sessions.
 | Piece | Version | Where |
 | --- | --- | --- |
 | TUI `herdr` | 0.9.5 | `nixpkgs-herdr` (cache.nixos.org). Latest release. The flake's master is newer and is not cached. |
-| `herdr-core` / `hc` | 0.1.18 | release tarball. The cached nixpkgs build is 0.1.15 and is missing the Linux fixes after that. |
-| `herdr-app` | 0.1.13 | release tarball. The cached nixpkgs build is 0.1.10. |
+| `herdr-core` / `hc` | 0.1.23 | Release tarball; supports OSC 7577 program resume. |
+| `herdr-app` | 0.1.21 | Release tarball. |
 | herdr-gpui | pinned flake | `modules.home.herdr.gpui` |
 | Ovis | 0.4.22 | `modules.home.herdr.mobile.enable` |
 
@@ -240,6 +240,14 @@ fullscreen transcripts jump to the first / latest message too. Pi no longer
 binds Ctrl+End. Other programs also receive Ctrl+Alt+Up / Down. Ctrl+W steals readline word-delete inside panes
 (same tradeoff as the TUI). `framework-13` enables desktop (gpui off);
 `home-server` enables core only, with the TUI.
+
+### Desktop session restore
+
+Core 0.1.23 can restore a kept pane's program after a reboot when the
+program registers a resume command via OSC 7577. Pi supports this and
+reopens the exact session. Start a fresh Pi process in a pane created by
+the upgraded core so it can register before rebooting. Grok's manual
+`--resume <id>` does not by itself enable automatic restore.
 
 ### Desktop Agents sidebar (Cursor)
 

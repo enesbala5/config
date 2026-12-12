@@ -9,7 +9,7 @@
 #   curl -fsSL https://x.ai/cli/unified/install.sh | bash
 # Pin + hash here; bump version when you want an upgrade (not ~/.grok self-update).
 let
-  version = "2.0.9";
+  version = "2.0.15";
   platform = "linux-x86_64";
   pname = "grok-build";
   object = "agent-host-${version}-${platform}";
@@ -19,7 +19,7 @@ stdenv.mkDerivation {
 
   src = fetchurl {
     url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/unified/${object}";
-    hash = "sha256-Sn4J6W692Ey57RMllKPyIho6tsNAip33VWPLHeG/qZM=";
+    hash = "sha256-IP/gzmdkLY4kCS7A5j164MMQjIqvgE+SkGamP1g8988=";
   };
 
   dontUnpack = true;

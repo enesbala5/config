@@ -22,11 +22,11 @@ in
 {
   herdr-core = stdenv.mkDerivation (finalAttrs: {
     pname = "herdr-core";
-    version = "0.1.22";
+    version = "0.1.23";
 
     src = fetchurl {
       url = "https://releases.herdr.dev/core/${finalAttrs.version}/herdr-core-linux-x86_64.tar.gz";
-      hash = "sha256-MFTsOZLOgMVxXXIcqp3O+mBWch0V3BE/R1CvznY7pd8=";
+      hash = "sha256-wneaGD2NrlGD4Io0krf8sk6V1domOGQoNlqISpwCBm0=";
     };
 
     dontBuild = true;
@@ -51,7 +51,7 @@ in
 
     doInstallCheck = true;
     installCheckPhase = ''
-      $out/bin/hc --version | grep -F "0.1.22"
+      $out/bin/hc --version | grep -Fx "hc ${finalAttrs.version}"
     '';
 
     meta = {
@@ -66,11 +66,11 @@ in
 
   herdr-app = stdenv.mkDerivation (finalAttrs: {
     pname = "herdr-app";
-    version = "0.1.18";
+    version = "0.1.21";
 
     src = fetchurl {
       url = "https://releases.herdr.dev/app/${finalAttrs.version}/herdr-app-linux-x86_64.tar.gz";
-      hash = "sha256-ihHt153UCzSfcobPUZELYuIRNtr48DAFqf0sTcWDD4M=";
+      hash = "sha256-vNUFWyMJJozdnn+ktt36Pjq8XG/7Ez3L5hzqRKSlHTU=";
     };
 
     nativeBuildInputs = [ autoPatchelfHook ];
@@ -97,7 +97,7 @@ in
     # dlopen libs here, after fixup.
     installCheckPhase = ''
       patchelf --add-rpath ${lib.makeLibraryPath dlopenLibs} $out/bin/herdr-app
-      $out/bin/herdr-app --version | grep -F "0.1.18"
+      $out/bin/herdr-app --version | grep -Fx "herdr-app ${finalAttrs.version}"
     '';
 
     meta = {
