@@ -244,10 +244,9 @@ binds Ctrl+End. Other programs also receive Ctrl+Alt+Up / Down. Ctrl+W steals re
 ### Desktop session restore
 
 Core 0.1.23 can restore a kept pane's program after a reboot when the
-program registers a resume command via OSC 7577. Pi supports this and
-reopens the exact session. Start a fresh Pi process in a pane created by
-the upgraded core so it can register before rebooting. Grok's manual
-`--resume <id>` does not by itself enable automatic restore.
+program registers a resume command via OSC 7577. Pi does this natively.
+Start a fresh Pi process in a pane created by the upgraded core so it can
+register before rebooting.
 
 ### Desktop Agents sidebar (Cursor)
 
