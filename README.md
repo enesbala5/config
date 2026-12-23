@@ -187,7 +187,7 @@ Restart Waybar after rebuilding. With the lid open, enable Ignore Lid and verify
 
 Speaker DSP is the toggleable Home Manager module `modules.home.easyeffects` (Framework 13 enables it). It installs current EasyEffects from nixpkgs-unstable and [cab404/framework-dsp](https://github.com/cab404/framework-dsp) presets patched for EasyEffects 8+ (`kernel-name` instead of the old `kernel-path`).
 
-After a rebuild, `HifiScan+EEGuide` loads on login. Toggle with `modules.home.easyeffects.enable`.
+After a rebuild, `HifiScan+EEGuide` loads on login. EasyEffects waits for the Waybar tray, then keeps its tray icon enabled. Toggle with `modules.home.easyeffects.enable`.
 
 
 ## Secret Management

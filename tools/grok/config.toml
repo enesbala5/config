@@ -1,6 +1,6 @@
 [models]
-default = "grok-4.7[fast=false]"
-default_reasoning_effort = "medium"
+default = "grok-4.7[fast=false,context=500k]"
+default_reasoning_effort = "xhigh"
 
 [ui]
 permission_mode = "always-approve"

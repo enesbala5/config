@@ -87,6 +87,25 @@ let
     set_ini_key "StreamOutputs" "useDefaultOutputDevice" "true"
     set_ini_key "Presets" "lastLoadedOutputPreset" "${cfg.preset}"
     set_ini_key "Window" "outputAutoloadingFallbackPreset" "${cfg.preset}"
+    set_ini_key "Window" "showTrayIcon" "true"
+
+    # EasyEffects creates the tray icon only if Qt reports a tray at startup
+    # (wwmm/easyeffects#4636). Hyprland starts this service in parallel with
+    # Waybar, which owns org.kde.StatusNotifierWatcher on this desktop.
+    tray_ready=0
+    for _ in $(${pkgs.coreutils}/bin/seq 1 50); do
+      if ${pkgs.systemd}/bin/busctl --user get-property \
+        org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+        org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered 2>/dev/null \
+        | ${pkgs.gnugrep}/bin/grep -qx 'b true'; then
+        tray_ready=1
+        break
+      fi
+      ${pkgs.coreutils}/bin/sleep 0.2
+    done
+    if [ "$tray_ready" -eq 0 ]; then
+      echo "easyeffects: system tray not ready; starting anyway" >&2
+    fi
   '';
 in
 {
